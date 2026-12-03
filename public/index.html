@@ -6196,5 +6196,45 @@ insertarBotonHistorialCierresEmpleado();
 }
 })();
 </script>
+<script>
+(function fixNavegacionRespaldosPOSV2() {
+function vincularCierreRespaldos() {
+const viewResp = document.getElementById("view-respaldos");
+const btnResp = document.getElementById("nav-respaldos");
+if (!viewResp) return;
+
+document.querySelectorAll("aside nav button").forEach(btn => {
+  if (btn.id === "nav-respaldos") return;
+  if (btn.getAttribute("data-fix-resp-bound")) return;
+  btn.setAttribute("data-fix-resp-bound", "1");
+  btn.addEventListener("click", () => {
+    viewResp.classList.add("hidden");
+    if (btnResp) btnResp.classList.remove("sidebar-active");
+  });
+});
+
+const mainEl = document.querySelector("main");
+if (mainEl && !mainEl.getAttribute("data-resp-obs")) {
+  mainEl.setAttribute("data-resp-obs", "1");
+  const obs = new MutationObserver(() => {
+    if (btnResp && btnResp.classList.contains("sidebar-active")) return;
+    const otraVisible = Array.from(mainEl.querySelectorAll("section[id^='view-']"))
+      .some(s => s.id !== "view-respaldos" && !s.classList.contains("hidden"));
+    if (otraVisible && !viewResp.classList.contains("hidden")) {
+      viewResp.classList.add("hidden");
+    }
+  });
+  obs.observe(mainEl, { attributes: true, subtree: true, attributeFilter: ["class"] });
+}
+}
+
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", vincularCierreRespaldos);
+} else {
+vincularCierreRespaldos();
+}
+setTimeout(vincularCierreRespaldos, 400);
+})();
+</script>
 </body>
 </html>
