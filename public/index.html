@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -5125,5 +5125,1076 @@
     cargarDatosDesdeNube(false);
   </script>
   <script src="supabase-sync.js?v=11"></script>
+<script>
+(function configuracionCompletaPOSV2() {
+  const mesActualSistema = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+
+  function asegurarAppData() {
+    if (typeof window.appData !== "object" || !window.appData) {
+      window.appData = {};
+    }
+    const d = window.appData;
+    d.saldoCajaGeneral = Number(d.saldoCajaGeneral || 0);
+    d.movimientosCajaChica = Array.isArray(d.movimientosCajaChica) ? d.movimientosCajaChica : [];
+    d.movimientosGenerales = Array.isArray(d.movimientosGenerales) ? d.movimientosGenerales : [];
+    d.transferenciasBancos = Array.isArray(d.transferenciasBancos) ? d.transferenciasBancos : [];
+    d.inventarioProductos = Array.isArray(d.inventarioProductos) ? d.inventarioProductos : [];
+    d.ventasContingencia = Array.isArray(d.ventasContingencia) ? d.ventasContingencia : [];
+    d.historialCierres = Array.isArray(d.historialCierres) ? d.historialCierres : [];
+    d.cierresMensuales = Array.isArray(d.cierresMensuales) ? d.cierresMensuales : [];
+    d.cierresMensualesEmpleados = Array.isArray(d.cierresMensualesEmpleados) ? d.cierresMensualesEmpleados : [];
+    d.cxp = Array.isArray(d.cxp) ? d.cxp : [];
+    d.usuarios = Array.isArray(d.usuarios) ? d.usuarios : [];
+    return d;
+  }
+
+  function fechaHoyISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function filtrarTbodyPorTexto(tbody, texto) {
+    if (!tbody) return;
+    const q = String(texto || "").trim().toLowerCase();
+    const trs = tbody.querySelectorAll("tr");
+    trs.forEach(tr => {
+      if (tr.querySelector("td[colspan]")) return;
+      const coincide = !q || tr.textContent.toLowerCase().includes(q);
+      tr.style.display = coincide ? "" : "none";
+    });
+  }
+
+  function insertarBuscadorEnContenedor(contenedor, idInput, placeholder, tbodyObjetivo) {
+    if (!contenedor || !tbodyObjetivo || contenedor.querySelector(`[data-buscador-tabla="${idInput}"]`)) return;
+    const wrap = document.createElement("div");
+    wrap.setAttribute("data-buscador-tabla", idInput);
+    wrap.className = "mb-3 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 no-print";
+    wrap.innerHTML = `
+      <i class="fa-solid fa-magnifying-glass text-blue-600 text-xs"></i>
+      <input id="${idInput}" type="search" placeholder="${placeholder}"
+        class="w-full bg-transparent text-xs text-gray-800 outline-none">
+      <button type="button" id="${idInput}-clr" class="text-[11px] font-semibold text-gray-500 hover:text-gray-800 px-1.5">
+        Limpiar
+      </button>
+    `;
+
+    const inp = wrap.querySelector("input");
+    const clr = wrap.querySelector("button");
+    inp.addEventListener("input", () => filtrarTbodyPorTexto(tbodyObjetivo, inp.value));
+    clr.addEventListener("click", () => {
+      inp.value = "";
+      filtrarTbodyPorTexto(tbodyObjetivo, "");
+      inp.focus();
+    });
+
+    const tabla = tbodyObjetivo.closest("table");
+    const scrollWrap = tabla ? tabla.closest(".overflow-x-auto") : null;
+    if (scrollWrap && scrollWrap.parentElement === contenedor) {
+      contenedor.insertBefore(wrap, scrollWrap);
+    } else if (tabla && tabla.parentElement === contenedor) {
+      contenedor.insertBefore(wrap, tabla);
+    } else {
+      contenedor.appendChild(wrap);
+    }
+  }
+
+  function colocarBuscadoresEspecificos() {
+    const tbodyAudit = document.getElementById("adminAuditoriasTableBody");
+    if (tbodyAudit) {
+      const cardAudit = tbodyAudit.closest(".bg-white");
+      insertarBuscadorEnContenedor(
+        cardAudit,
+        "buscar-revision-entregas-caja",
+        "Buscar en Revisión y Cuadre de Entregas de Caja (cajero, fecha, monto, estado, observación)...",
+        tbodyAudit
+      );
+    }
+
+    const tbodyCG = document.getElementById("adminCajaGenMovimientosBody");
+    if (tbodyCG) {
+      const cardCG = tbodyCG.closest(".bg-white");
+      insertarBuscadorEnContenedor(
+        cardCG,
+        "buscar-historial-caja-general",
+        "Buscar en Historial de Entradas y Salidas de Caja General (responsable, motivo, monto, fecha)...",
+        tbodyCG
+      );
+    }
+
+    const tbodyBancos = document.getElementById("tablaTransferenciasBancoBody");
+    if (tbodyBancos) {
+      const cardBancos = tbodyBancos.closest(".bg-white");
+      insertarBuscadorEnContenedor(
+        cardBancos,
+        "buscar-historial-global-bancos",
+        "Buscar en Historial Global de Transferencias Bancarias (banco, usuario, referencia, detalle, monto)...",
+        tbodyBancos
+      );
+    }
+
+    const otrasSecciones = [
+      "view-movimientos",
+      "view-inventario",
+      "view-nomina",
+      "view-cxp",
+      "view-conciliacion",
+      "view-cierremes",
+      "view-personal"
+    ];
+    otrasSecciones.forEach((secId, idx) => {
+      const sec = document.getElementById(secId);
+      if (!sec || sec.querySelector("[data-buscador-seccion-auto]")) return;
+      const primeraTabla = sec.querySelector("table tbody");
+      if (!primeraTabla) return;
+      const card = primeraTabla.closest(".bg-white") || sec;
+      const inputId = `buscar-sec-auto-${idx}`;
+      const bar = document.createElement("div");
+      bar.setAttribute("data-buscador-seccion-auto", "1");
+      bar.className = "mb-3 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 no-print";
+      bar.innerHTML = `
+        <i class="fa-solid fa-magnifying-glass text-blue-600 text-xs"></i>
+        <input id="${inputId}" type="search" placeholder="Buscar en esta sección..."
+          class="w-full bg-transparent text-xs text-gray-800 outline-none">
+        <button type="button" id="${inputId}-clr" class="text-[11px] font-semibold text-gray-500 hover:text-gray-800 px-1.5">
+          Limpiar
+        </button>
+      `;
+      const inp = bar.querySelector("input");
+      const clr = bar.querySelector("button");
+      inp.addEventListener("input", () => filtrarTbodyPorTexto(primeraTabla, inp.value));
+      clr.addEventListener("click", () => {
+        inp.value = "";
+        filtrarTbodyPorTexto(primeraTabla, "");
+        inp.focus();
+      });
+      const tablaCont = primeraTabla.closest(".overflow-x-auto") || primeraTabla.closest("table");
+      if (tablaCont && tablaCont.parentElement === card) {
+        card.insertBefore(bar, tablaCont);
+      } else {
+        card.prepend(bar);
+      }
+    });
+  }
+
+  function extraerMesYYYYMM(cierre) {
+    if (cierre && typeof cierre.id === "number" && cierre.id > 1000000000000) {
+      const dt = new Date(cierre.id);
+      if (!isNaN(dt.getTime())) {
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    const raw = String(cierre?.fechaHora || cierre?.fecha || "");
+    const mIso = raw.match(/(\d{4})[-/](\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, "0")}`;
+    const mLat = raw.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (mLat) return `${mLat[3]}-${String(mLat[2]).padStart(2, "0")}`;
+    return mesActualSistema();
+  }
+
+  function asegurarSelectorMesCierres() {
+    const viewCaja = document.getElementById("view-caja");
+    if (!viewCaja || document.getElementById("filtroMesCierresCaja")) return;
+
+    const barra = document.createElement("div");
+    barra.id = "barraFiltroMesCierres";
+    barra.className = "bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print";
+    barra.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-gray-700"><i class="fa-solid fa-calendar-days text-blue-600 mr-1"></i> Mes de Cierres de Caja:</span>
+        <input type="month" id="filtroMesCierresCaja" class="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-800 bg-gray-50">
+        <button type="button" id="btnMesActualCierres" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
+          Mes actual
+        </button>
+      </div>
+      <span id="etiquetaMesCierresActivo" class="text-[11px] font-semibold text-gray-500"></span>
+    `;
+
+    const primerBloque = viewCaja.firstElementChild;
+    if (primerBloque) {
+      primerBloque.insertAdjacentElement("afterend", barra);
+    } else {
+      viewCaja.prepend(barra);
+    }
+
+    const inpMes = document.getElementById("filtroMesCierresCaja");
+    inpMes.value = mesActualSistema();
+    inpMes.addEventListener("change", aplicarFiltroMesCierres);
+
+    document.getElementById("btnMesActualCierres").addEventListener("click", () => {
+      inpMes.value = mesActualSistema();
+      aplicarFiltroMesCierres();
+    });
+  }
+
+  function aplicarFiltroMesCierres() {
+    const d = asegurarAppData();
+    const inpMes = document.getElementById("filtroMesCierresCaja");
+    const lbl = document.getElementById("etiquetaMesCierresActivo");
+    if (!inpMes) return;
+    if (!inpMes.value) inpMes.value = mesActualSistema();
+
+    const mesElegido = inpMes.value;
+    const esActual = mesElegido === mesActualSistema();
+    if (lbl) {
+      lbl.textContent = esActual
+        ? `Mostrando mes actual (${mesElegido}) — Cambia el mes en el calendario para ver meses pasados`
+        : `Consultando mes seleccionado: ${mesElegido}`;
+    }
+
+    const filtrados = d.historialCierres.filter(c => extraerMesYYYYMM(c) === mesElegido);
+    const idsPermitidos = new Set(filtrados.map(c => String(c.id)));
+
+    [document.getElementById("adminAuditoriasTableBody"), document.getElementById("cajeroCierresTableBody")].forEach(tbody => {
+      if (!tbody) return;
+      tbody.querySelectorAll("tr").forEach(tr => {
+        if (tr.querySelector("td[colspan]")) return;
+        const matchId = tr.innerHTML.match(/\((\d{10,})\)/);
+        if (matchId) {
+          tr.style.display = idsPermitidos.has(matchId[1]) ? "" : "none";
+        }
+      });
+    });
+  }
+
+  function filasModuloExcel(modulo) {
+    const d = asegurarAppData();
+    switch (modulo) {
+      case "movimientos":
+        return d.movimientosGenerales.map(m => ({
+          id: m.id || "",
+          fechaHora: m.fechaHora || "",
+          usuarioId: m.usuarioId || "",
+          usuario: m.usuario || "",
+          origen: m.origen || "",
+          categoria: m.categoria || "",
+          proveedor: m.proveedor || "",
+          concepto: m.concepto || "",
+          tipo: m.tipo || "",
+          monto: Number(m.monto || 0)
+        }));
+      case "bancos":
+        return d.transferenciasBancos.map(t => ({
+          id: t.id || "",
+          fechaHora: t.fechaHora || "",
+          usuarioId: t.usuarioId || "",
+          usuario: t.usuario || "",
+          banco: t.banco || "",
+          tipo: t.tipo || "",
+          comprobante: t.comprobante || "",
+          concepto: t.concepto || "",
+          monto: Number(t.monto || 0)
+        }));
+      case "cxp":
+        return d.cxp.map(f => ({
+          id: f.id || "",
+          acreedor: f.acreedor || "",
+          doc: f.doc || "",
+          total: Number(f.total || 0),
+          saldo: Number(f.saldo || 0),
+          vence: f.vence || ""
+        }));
+      case "inventario":
+        return d.inventarioProductos.map(p => ({
+          id: p.id || "",
+          codigo: p.codigo || "",
+          nombre: p.nombre || "",
+          precio: Number(p.precio || 0)
+        }));
+      case "cierres":
+        return d.historialCierres.map(c => ({
+          id: c.id || "",
+          fechaHora: c.fechaHora || "",
+          cajeroId: c.cajeroId || "",
+          cajeroNombre: c.cajeroNombre || "",
+          baseInicial: Number(c.baseInicial || 50),
+          saldoTeorico: Number(c.saldoTeorico || 0),
+          montoContado: Number(c.montoContado || 0),
+          diferencia: Number(c.diferencia || 0),
+          aprobadoCajaGeneral: c.aprobadoCajaGeneral ? 1 : 0,
+          montoSumadoCajaGeneral: Number(c.montoSumadoCajaGeneral || 0),
+          observacionAdmin: c.observacionAdmin || ""
+        }));
+      case "personal":
+        return d.usuarios.map(u => ({
+          id: u.id || "",
+          nombre: u.nombre || "",
+          user: u.user || "",
+          pass: u.pass || "",
+          rol: u.rol || "",
+          sueldoBase: Number(u.sueldoBase || 0),
+          diasLab: Number(u.diasLab || 0),
+          anticipos: Number(u.anticipos || 0)
+        }));
+      default:
+        return [];
+    }
+  }
+
+  function agregarHojaExcel(wb, nombre, filas, vacioObj) {
+    const limpio = String(nombre).replace(/[\\/?*[\]:]/g, "_").slice(0, 31);
+    const data = Array.isArray(filas) && filas.length ? filas : [vacioObj || { Aviso: "Sin registros" }];
+    const ws = XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, limpio);
+  }
+
+  window.exportarModuloLotesExcel = function(modulo) {
+    if (typeof XLSX === "undefined") return alert("Librería XLSX no cargada.");
+    const filas = filasModuloExcel(modulo);
+    const wb = XLSX.utils.book_new();
+    agregarHojaExcel(wb, modulo.toUpperCase(), filas);
+    XLSX.writeFile(wb, `Respaldo_${modulo}_${fechaHoyISO()}.xlsx`);
+  };
+
+  window.exportarRespaldoCompletoExcel = function() {
+    if (typeof XLSX === "undefined") return alert("Librería XLSX no cargada.");
+    const d = asegurarAppData();
+    const wb = XLSX.utils.book_new();
+    agregarHojaExcel(wb, "RESUMEN", [{
+      fecha_respaldo: new Date().toLocaleString(),
+      saldo_caja_general: d.saldoCajaGeneral,
+      movimientos: d.movimientosGenerales.length,
+      bancos: d.transferenciasBancos.length,
+      cxp: d.cxp.length,
+      inventario: d.inventarioProductos.length,
+      cierres: d.historialCierres.length,
+      personal: d.usuarios.length
+    }]);
+    agregarHojaExcel(wb, "MOVIMIENTOS", filasModuloExcel("movimientos"));
+    agregarHojaExcel(wb, "BANCOS", filasModuloExcel("bancos"));
+    agregarHojaExcel(wb, "CXP", filasModuloExcel("cxp"));
+    agregarHojaExcel(wb, "INVENTARIO", filasModuloExcel("inventario"));
+    agregarHojaExcel(wb, "CIERRES", filasModuloExcel("cierres"));
+    agregarHojaExcel(wb, "PERSONAL", filasModuloExcel("personal"));
+    XLSX.writeFile(wb, `Respaldo_Completo_POS_${fechaHoyISO()}.xlsx`);
+  };
+
+  function aplicarFilasImportadasAModulo(modulo, filas, reemplazar) {
+    const d = asegurarAppData();
+    if (!Array.isArray(filas) || !filas.length) return;
+    const baseTime = Date.now();
+
+    if (modulo === "movimientos") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        fechaHora: String(r.fechaHora || new Date().toLocaleString()),
+        usuarioId: Number(r.usuarioId) || 1,
+        usuario: String(r.usuario || "Admin"),
+        origen: String(r.origen || "Caja General"),
+        categoria: String(r.categoria || "egreso_gasto"),
+        proveedor: String(r.proveedor || ""),
+        concepto: String(r.concepto || "Importado desde Excel"),
+        tipo: String(r.tipo || "egreso") === "ingreso" ? "ingreso" : "egreso",
+        monto: Math.abs(Number(r.monto || 0))
+      }));
+      d.movimientosGenerales = reemplazar ? mapeados : [...mapeados, ...d.movimientosGenerales];
+    } else if (modulo === "bancos") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        movId: Number(r.id) || (baseTime + i),
+        fechaHora: String(r.fechaHora || new Date().toLocaleString()),
+        usuarioId: Number(r.usuarioId) || 1,
+        usuario: String(r.usuario || "Admin"),
+        banco: String(r.banco || "Banco de Loja"),
+        tipo: String(r.tipo || "ingreso") === "egreso" ? "egreso" : "ingreso",
+        comprobante: String(r.comprobante || "S/N"),
+        concepto: String(r.concepto || "Transferencia importada"),
+        monto: Math.abs(Number(r.monto || 0))
+      }));
+      d.transferenciasBancos = reemplazar ? mapeados : [...mapeados, ...d.transferenciasBancos];
+    } else if (modulo === "cxp") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        acreedor: String(r.acreedor || "Proveedor"),
+        doc: String(r.doc || `DOC-${i + 1}`),
+        total: Number(r.total ?? r.saldo ?? 0),
+        saldo: Number(r.saldo ?? r.total ?? 0),
+        vence: String(r.vence || fechaHoyISO())
+      }));
+      d.cxp = reemplazar ? mapeados : [...mapeados, ...d.cxp];
+    } else if (modulo === "inventario") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        codigo: String(r.codigo || `COD-${1000 + i}`),
+        nombre: String(r.nombre || "Producto"),
+        precio: Math.max(0, Number(r.precio || 0))
+      }));
+      d.inventarioProductos = reemplazar ? mapeados : [...mapeados, ...d.inventarioProductos];
+    } else if (modulo === "cierres") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        fechaHora: String(r.fechaHora || new Date().toLocaleString()),
+        cajeroId: Number(r.cajeroId) || 2,
+        cajeroNombre: String(r.cajeroNombre || "Cajero"),
+        baseInicial: Number(r.baseInicial || 50),
+        saldoTeorico: Number(r.saldoTeorico || 0),
+        montoContado: Number(r.montoContado || 0),
+        diferencia: Number(r.diferencia || 0),
+        aprobadoCajaGeneral: Boolean(Number(r.aprobadoCajaGeneral || 0)),
+        montoSumadoCajaGeneral: Number(r.montoSumadoCajaGeneral || 0),
+        observacionAdmin: String(r.observacionAdmin || "")
+      }));
+      d.historialCierres = reemplazar ? mapeados : [...mapeados, ...d.historialCierres];
+    } else if (modulo === "personal") {
+      const mapeados = filas.map((r, i) => ({
+        id: Number(r.id) || (baseTime + i),
+        nombre: String(r.nombre || "Usuario"),
+        user: String(r.user || `user${i + 1}`),
+        pass: String(r.pass || "123456"),
+        rol: String(r.rol || "cajero"),
+        sueldoBase: Number(r.sueldoBase || 0),
+        diasLab: Number(r.diasLab || 0),
+        anticipos: Number(r.anticipos || 0)
+      }));
+      d.usuarios = reemplazar ? mapeados : [...d.usuarios, ...mapeados];
+    }
+  }
+
+  async function subirPorLotes(modulo, filas, reemplazar) {
+    const tamanoLote = 60;
+    for (let i = 0; i < filas.length; i += tamanoLote) {
+      const lote = filas.slice(i, i + tamanoLote);
+      aplicarFilasImportadasAModulo(modulo, lote, reemplazar && i === 0);
+      await new Promise(r => setTimeout(r, 10));
+    }
+    if (typeof guardarEnNube === "function") await guardarEnNube();
+    else if (typeof guardarEnLocalStorage === "function") guardarEnLocalStorage();
+    if (typeof renderAll === "function") renderAll();
+  }
+
+  window.importarModuloLotesExcel = function(modulo) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xlsx,.xls,.csv";
+    input.onchange = async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file || typeof XLSX === "undefined") return;
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      if (!rows.length) return alert("El archivo Excel no tiene filas.");
+      const reemplazar = confirm(`¿Reemplazar los registros actuales de ${modulo.toUpperCase()}?\nAceptar = Reemplazar | Cancelar = Agregar`);
+      await subirPorLotes(modulo, rows, reemplazar);
+      alert(`Importación de ${modulo.toUpperCase()} completada (${rows.length} filas).`);
+    };
+    input.click();
+  };
+
+  window.restaurarRespaldoCompletoPorLotes = async function() {
+    const fileInput = document.getElementById("input-restaurar-excel-completo");
+    const file = fileInput?.files?.[0];
+    if (!file) return alert("Selecciona primero un archivo .xlsx de respaldo completo.");
+    if (typeof XLSX === "undefined") return alert("Librería XLSX no cargada.");
+
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+    const mapaHojas = [
+      { hoja: "MOVIMIENTOS", mod: "movimientos" },
+      { hoja: "BANCOS", mod: "bancos" },
+      { hoja: "CXP", mod: "cxp" },
+      { hoja: "INVENTARIO", mod: "inventario" },
+      { hoja: "CIERRES", mod: "cierres" },
+      { hoja: "PERSONAL", mod: "personal" }
+    ];
+
+    let importadas = 0;
+    for (const item of mapaHojas) {
+      const nombreReal = wb.SheetNames.find(n => n.toUpperCase() === item.hoja);
+      if (!nombreReal) continue;
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[nombreReal], { defval: "" });
+      if (rows.length) {
+        await subirPorLotes(item.mod, rows, true);
+        importadas += rows.length;
+      }
+    }
+
+    if (fileInput) fileInput.value = "";
+    alert(`Respaldo completo restaurado por lotes (${importadas} registros).`);
+  };
+
+  function crearSeccionRespaldosExcel() {
+    const sidebar = document.getElementById("appSidebar");
+    const nav = sidebar ? sidebar.querySelector("nav") : null;
+    const main = document.querySelector("main");
+    if (!nav || !main || document.getElementById("view-respaldos")) return;
+
+    const btnNav = document.createElement("button");
+    btnNav.type = "button";
+    btnNav.id = "nav-respaldos";
+    btnNav.className = "w-full flex items-center space-x-3 px-4 py-3 md:py-2.5 rounded-lg text-sm text-cyan-300 font-semibold hover:bg-slate-700 transition";
+    btnNav.innerHTML = `<i class="fa-solid fa-file-excel w-5 text-center"></i><span>Respaldos Excel (Lotes)</span>`;
+    btnNav.onclick = () => {
+      document.querySelectorAll("main > section[id^='view-']").forEach(sec => sec.classList.add("hidden"));
+      document.querySelectorAll("aside nav button[id^='nav-']").forEach(b => b.classList.remove("sidebar-active"));
+      document.getElementById("view-respaldos").classList.remove("hidden");
+      btnNav.classList.add("sidebar-active");
+      if (typeof closeMobileSidebar === "function") closeMobileSidebar();
+    };
+    nav.appendChild(btnNav);
+
+    const viewRespaldos = document.createElement("section");
+    viewRespaldos.id = "view-respaldos";
+    viewRespaldos.className = "space-y-4 sm:space-y-6 hidden";
+
+    const modulosTarjeta = [
+      { key: "movimientos", titulo: "MOVIMIENTOS, GASTOS & PROVEEDORES" },
+      { key: "bancos", titulo: "BANCOS & TRANSFERENCIAS" },
+      { key: "cxp", titulo: "CUENTAS POR PAGAR (CXP)" },
+      { key: "inventario", titulo: "INVENTARIO PCGERENTE" },
+      { key: "cierres", titulo: "CIERRES DE CAJA" },
+      { key: "personal", titulo: "PERSONAL & NÓMINA" }
+    ];
+
+    const tarjetasHtml = modulosTarjeta.map(m => `
+      <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="text-xs font-extrabold text-gray-800 uppercase">${m.titulo}</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportarModuloLotesExcel('${m.key}')"
+            class="py-2 px-3 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+            Exportar
+          </button>
+          <button type="button" onclick="importarModuloLotesExcel('${m.key}')"
+            class="py-2 px-3 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
+            Importar
+          </button>
+        </div>
+      </div>
+    `).join("");
+
+    viewRespaldos.innerHTML = `
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-gray-200 flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-gray-800">Respaldos y Carga Masiva en Excel por Lotes</h2>
+          <p class="text-xs text-gray-500">Exporta todo o cada módulo a Excel (.xlsx) y súbelo o restáuralo en lotes de 60 filas.</p>
+        </div>
+        <button type="button" onclick="exportarRespaldoCompletoExcel()"
+          class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm">
+          Descargar Respaldo Completo (.xlsx)
+        </button>
+      </div>
+
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <h3 class="text-sm font-bold text-gray-800">Restaurar Respaldo Completo (.xlsx) por Lotes</h3>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <input type="file" id="input-restaurar-excel-completo" accept=".xlsx,.xls"
+            class="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-xs bg-gray-50">
+          <button type="button" onclick="restaurarRespaldoCompletoPorLotes()"
+            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold">
+            Restaurar por Lotes
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        ${tarjetasHtml}
+      </div>
+    `;
+
+    main.appendChild(viewRespaldos);
+  }
+
+  const renderCajaPrev = window.renderCaja;
+  if (typeof renderCajaPrev === "function") {
+    window.renderCaja = function() {
+      renderCajaPrev.apply(this, arguments);
+      asegurarSelectorMesCierres();
+      aplicarFiltroMesCierres();
+      colocarBuscadoresEspecificos();
+    };
+  }
+
+  const renderBancosPrev = window.renderBancos;
+  if (typeof renderBancosPrev === "function") {
+    window.renderBancos = function() {
+      renderBancosPrev.apply(this, arguments);
+      colocarBuscadoresEspecificos();
+    };
+  }
+
+  const renderAllPrev = window.renderAll;
+  if (typeof renderAllPrev === "function") {
+    window.renderAll = function() {
+      renderAllPrev.apply(this, arguments);
+      crearSeccionRespaldosExcel();
+      colocarBuscadoresEspecificos();
+      asegurarSelectorMesCierres();
+      aplicarFiltroMesCierres();
+    };
+  }
+
+  function iniciarMejoras() {
+    crearSeccionRespaldosExcel();
+    colocarBuscadoresEspecificos();
+    asegurarSelectorMesCierres();
+    aplicarFiltroMesCierres();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", iniciarMejoras);
+  } else {
+    iniciarMejoras();
+  }
+})();
+</script>
+<script>
+(function nominaVacacionesCalendarioPOSV2() {
+  const STORAGE_VAC_KEY = "pos_vacaciones_config_v1";
+
+  function leerConfigVacaciones() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_VAC_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function guardarConfigVacaciones(cfg) {
+    localStorage.setItem(STORAGE_VAC_KEY, JSON.stringify(cfg));
+  }
+
+  function parsearFechaDDMMAAAA(str) {
+    const m = String(str || "").trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (!m) return null;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function formatearFechaCorta(d) {
+    if (!(d instanceof Date) || isNaN(d.getTime())) return "-";
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  }
+
+  function asegurarBloqueVacaciones() {
+    const viewNomina = document.getElementById("view-nomina");
+    if (!viewNomina || document.getElementById("bloqueVacacionesCalendarioPOS")) return;
+
+    const headerCard = viewNomina.firstElementChild;
+    if (headerCard && !document.getElementById("btnsExcelNominaPOS")) {
+      const btnGroup = document.createElement("div");
+      btnGroup.id = "btnsExcelNominaPOS";
+      btnGroup.className = "flex flex-wrap items-center gap-2 mt-3 sm:mt-0";
+      btnGroup.innerHTML = `
+        <button type="button" id="btnExportarExcelNominaVac"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+          Exportar Excel
+        </button>
+        <button type="button" id="btnImportarExcelNominaVac"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
+          Importar Excel
+        </button>
+      `;
+      headerCard.classList.add("flex", "flex-col", "sm:flex-row", "justify-between", "items-start", "sm:items-center");
+      headerCard.appendChild(btnGroup);
+
+      document.getElementById("btnExportarExcelNominaVac").addEventListener("click", () => {
+        if (typeof window.exportarModuloLotesExcel === "function") {
+          window.exportarModuloLotesExcel("nomina");
+        }
+      });
+
+      document.getElementById("btnImportarExcelNominaVac").addEventListener("click", () => {
+        if (typeof window.importarModuloLotesExcel === "function") {
+          window.importarModuloLotesExcel("nomina");
+        }
+      });
+    }
+
+    const bloque = document.createElement("div");
+    bloque.id = "bloqueVacacionesCalendarioPOS";
+    bloque.className = "bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-gray-200 space-y-4";
+    bloque.innerHTML = `
+      <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+        <div>
+          <h3 class="font-bold text-sm sm:text-base text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-calendar-check text-blue-600"></i>
+            <span>Cálculo Automático de Vacaciones y Meses Futuros</span>
+          </h3>
+          <p class="text-xs text-gray-500">Ingresa la fecha de ingreso y la fecha de salida a vacaciones para proyectar meses futuros sin revisar el calendario.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="vacProyectarMeses" class="text-gray-600 font-semibold">Proyectar meses futuros:</label>
+          <select id="vacProyectarMeses" class="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-800 bg-gray-50">
+            <option value="1">+1 mes</option>
+            <option value="2">+2 meses</option>
+            <option value="3" selected>+3 meses</option>
+            <option value="6">+6 meses</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <div>
+          <label class="text-xs font-semibold text-gray-600 block mb-1">Empleado</label>
+          <select id="vacEmpleadoSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-semibold text-gray-800 bg-white"></select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-gray-600 block mb-1">Fecha de Ingreso</label>
+          <input type="date" id="vacFechaIngreso" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 bg-white">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-gray-600 block mb-1">Salida a Vacaciones</label>
+          <input type="date" id="vacFechaSalida" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 bg-white">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-gray-600 block mb-1">Días Vacaciones</label>
+          <input type="number" id="vacDiasInput" min="1" max="60" value="5" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs font-bold text-gray-800 bg-white">
+        </div>
+      </div>
+
+      <div>
+        <button type="button" id="btnGuardarFechasVacaciones"
+          class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition">
+          Guardar Fechas
+        </button>
+      </div>
+
+      <div class="overflow-x-auto border border-gray-200 rounded-xl">
+        <table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="bg-gray-50 text-gray-500 uppercase text-[10px] border-b">
+            <tr>
+              <th class="p-2.5">Empleado</th>
+              <th class="p-2.5">Ingreso</th>
+              <th class="p-2.5">Salida Vacaciones</th>
+              <th class="p-2.5">Proyección Futura</th>
+              <th class="p-2.5">Próxima Fecha Estimada</th>
+              <th class="p-2.5 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="vacTablaResumenBody" class="divide-y text-gray-700"></tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+        <div class="flex items-center gap-2 text-xs">
+          <label for="vacFiltroMesSelect" class="text-gray-600 font-semibold">Revisar mes:</label>
+          <select id="vacFiltroMesSelect" class="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-800 bg-white">
+            <option value="todos">Todos los meses proyectados</option>
+          </select>
+        </div>
+        <span id="vacEtiquetaUsuarioActual" class="text-xs font-bold text-blue-700"></span>
+      </div>
+
+      <div id="vacCalendariosGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1"></div>
+    `;
+
+    if (headerCard) {
+      headerCard.insertAdjacentElement("afterend", bloque);
+    } else {
+      viewNomina.prepend(bloque);
+    }
+
+    document.getElementById("btnGuardarFechasVacaciones").addEventListener("click", guardarFechasVacaciones);
+    document.getElementById("vacProyectarMeses").addEventListener("change", renderVacacionesYCalendarios);
+    document.getElementById("vacFiltroMesSelect").addEventListener("change", renderVacacionesYCalendarios);
+    document.getElementById("vacEmpleadoSelect").addEventListener("change", cargarFormularioVacacionesEmpleado);
+  }
+
+  function cargarFormularioVacacionesEmpleado() {
+    const selEmp = document.getElementById("vacEmpleadoSelect");
+    const cfg = leerConfigVacaciones();
+    if (!selEmp) return;
+    const empId = selEmp.value;
+    const item = cfg[empId] || {};
+    document.getElementById("vacFechaIngreso").value = item.fechaIngreso || "";
+    document.getElementById("vacFechaSalida").value = item.fechaSalida || "";
+    document.getElementById("vacDiasInput").value = item.diasVacaciones || 5;
+  }
+
+  function guardarFechasVacaciones() {
+    const selEmp = document.getElementById("vacEmpleadoSelect");
+    if (!selEmp || !selEmp.value) return;
+    const empId = selEmp.value;
+    const cfg = leerConfigVacaciones();
+    cfg[empId] = {
+      fechaIngreso: document.getElementById("vacFechaIngreso").value || "",
+      fechaSalida: document.getElementById("vacFechaSalida").value || "",
+      diasVacaciones: Math.max(1, Number(document.getElementById("vacDiasInput").value || 5))
+    };
+    guardarConfigVacaciones(cfg);
+    renderVacacionesYCalendarios();
+    alert("Fechas de vacaciones guardadas.");
+  }
+
+  function construirCalendarioMesHTML(anio, mesIdx, diasVacSet) {
+    const nombresMes = [
+      "enero", "febrero", "marzo", "abril", "mayo", "junio",
+      "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+    ];
+    const diasSemana = ["LU", "MA", "MI", "JU", "VI", "SA", "DO"];
+
+    const primerDia = new Date(anio, mesIdx, 1);
+    const inicioLunesOffset = (primerDia.getDay() + 6) % 7;
+    const diasEnMes = new Date(anio, mesIdx + 1, 0).getDate();
+    const diasMesAnterior = new Date(anio, mesIdx, 0).getDate();
+
+    let celdas = "";
+    for (let i = inicioLunesOffset - 1; i >= 0; i--) {
+      const nPrev = diasMesAnterior - i;
+      celdas += `<div class="py-1.5 text-center text-[11px] text-gray-300">${nPrev}</div>`;
+    }
+
+    for (let dia = 1; dia <= diasEnMes; dia++) {
+      const fechaStr = `${anio}-${String(mesIdx + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+      const esVac = diasVacSet.has(fechaStr);
+      const esHoy = (anio === 2026 && mesIdx === 11 && dia === 3);
+      if (esVac) {
+        celdas += `<div class="py-1 flex justify-center"><span class="w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold flex flex-col items-center justify-center leading-none">${dia}<span class="text-[8px]">V</span></span></div>`;
+      } else if (esHoy) {
+        celdas += `<div class="py-1 flex justify-center"><span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center">${dia}</span></div>`;
+      } else {
+        celdas += `<div class="py-1.5 text-center text-[11px] text-gray-700">${dia}</div>`;
+      }
+    }
+
+    const totalCeldas = inicioLunesOffset + diasEnMes;
+    const resto = (7 - (totalCeldas % 7)) % 7;
+    for (let r = 1; r <= resto; r++) {
+      celdas += `<div class="py-1.5 text-center text-[11px] text-gray-300">${r}</div>`;
+    }
+
+    return `
+      <div class="border border-gray-200 rounded-xl p-3 bg-white">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-bold text-gray-800">${nombresMes[mesIdx]} de ${anio}</span>
+          <span class="text-[10px] text-gray-400">Vacaciones</span>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[10px] font-bold text-gray-400 pb-1 border-b">
+          ${diasSemana.map(d => `<div>${d}</div>`).join("")}
+        </div>
+        <div class="grid grid-cols-7 gap-y-0.5 pt-1">
+          ${celdas}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderVacacionesYCalendarios() {
+    asegurarBloqueVacaciones();
+    const usuarios = (window.appData && Array.isArray(window.appData.usuarios) && window.appData.usuarios.length)
+      ? window.appData.usuarios
+      : [{ id: 1, nombre: "Admin General", rol: "admin" }];
+
+    const selEmp = document.getElementById("vacEmpleadoSelect");
+    const valorPrevio = selEmp.value;
+    selEmp.innerHTML = usuarios.map(u => `<option value="${u.id}">${u.nombre}</option>`).join("");
+    if (valorPrevio && usuarios.some(u => String(u.id) === String(valorPrevio))) {
+      selEmp.value = valorPrevio;
+    }
+
+    const cfg = leerConfigVacaciones();
+    const empActualId = selEmp.value;
+    const confEmp = cfg[empActualId] || { fechaIngreso: "", fechaSalida: "", diasVacaciones: 5 };
+    if (!document.activeElement || !["vacFechaIngreso", "vacFechaSalida", "vacDiasInput"].includes(document.activeElement.id)) {
+      document.getElementById("vacFechaIngreso").value = confEmp.fechaIngreso || "";
+      document.getElementById("vacFechaSalida").value = confEmp.fechaSalida || "";
+      document.getElementById("vacDiasInput").value = confEmp.diasVacaciones || 5;
+    }
+
+    const tbody = document.getElementById("vacTablaResumenBody");
+    tbody.innerHTML = usuarios.map(u => {
+      const c = cfg[u.id] || {};
+      const ingText = c.fechaIngreso ? formatearFechaCorta(new Date(c.fechaIngreso + "T00:00:00")) : "-";
+      const salText = c.fechaSalida ? formatearFechaCorta(new Date(c.fechaSalida + "T00:00:00")) : "-";
+      const diasV = Number(c.diasVacaciones || 5);
+      let proxTexto = `${diasV} días programados`;
+      if (c.fechaSalida) {
+        const dtSal = new Date(c.fechaSalida + "T00:00:00");
+        const dtFin = new Date(dtSal.getTime());
+        dtFin.setDate(dtFin.getDate() + diasV);
+        proxTexto = `${salText} al ${formatearFechaCorta(dtFin)}`;
+      }
+
+      return `
+        <tr>
+          <td class="p-2.5 font-bold text-gray-800">${u.nombre}</td>
+          <td class="p-2.5 font-mono text-gray-600">${ingText}</td>
+          <td class="p-2.5 font-mono text-blue-700 font-semibold">${salText}</td>
+          <td class="p-2.5 text-gray-600">Ciclo anual (${diasV}d)</td>
+          <td class="p-2.5 font-semibold text-gray-800">${proxTexto}</td>
+          <td class="p-2.5 text-center">
+            <button type="button" data-editar-vac="${u.id}"
+              class="px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-[11px]">
+              Editar
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll("[data-editar-vac]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selEmp.value = btn.getAttribute("data-editar-vac");
+        cargarFormularioVacacionesEmpleado();
+        document.getElementById("vacFechaIngreso").focus();
+      });
+    });
+
+    const mesesExtra = Number(document.getElementById("vacProyectarMeses")?.value || 3);
+    const totalMeses = 3 + mesesExtra;
+    const baseAnio = 2026;
+    const baseMesIdx = 11; // diciembre 2026
+
+    const selMes = document.getElementById("vacFiltroMesSelect");
+    const mesPrev = selMes.value || "todos";
+    const opcionesMes = [`<option value="todos">Todos los meses proyectados</option>`];
+    const mesesLista = [];
+
+    for (let i = 0; i < totalMeses; i++) {
+      const totalM = baseMesIdx + i;
+      const y = baseAnio + Math.floor(totalM / 12);
+      const mIdx = totalM % 12;
+      const clave = `${y}-${String(mIdx + 1).padStart(2, "0")}`;
+      mesesLista.push({ y, mIdx, clave });
+      opcionesMes.push(`<option value="${clave}">${clave}</option>`);
+    }
+    selMes.innerHTML = opcionesMes.join("");
+    if ([...selMes.options].some(o => o.value === mesPrev)) {
+      selMes.value = mesPrev;
+    }
+
+    const diasVacSet = new Set();
+    if (confEmp.fechaSalida) {
+      const inicioV = new Date(confEmp.fechaSalida + "T00:00:00");
+      const cantV = Math.max(1, Number(confEmp.diasVacaciones || 5));
+      for (let d = 0; d < cantV; d++) {
+        const cur = new Date(inicioV.getTime());
+        cur.setDate(cur.getDate() + d);
+        diasVacSet.add(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`);
+      }
+    }
+
+    const elegidos = selMes.value === "todos"
+      ? mesesLista
+      : mesesLista.filter(item => item.clave === selMes.value);
+
+    document.getElementById("vacCalendariosGrid").innerHTML = elegidos
+      .map(item => construirCalendarioMesHTML(item.y, item.mIdx, diasVacSet))
+      .join("");
+
+    const empObj = usuarios.find(u => String(u.id) === String(empActualId));
+    const lblUsr = document.getElementById("vacEtiquetaUsuarioActual");
+    if (lblUsr && empObj) {
+      lblUsr.textContent = empObj.nombre;
+    }
+  }
+
+  const renderNominaPrev = window.renderNomina;
+  if (typeof renderNominaPrev === "function") {
+    window.renderNomina = function() {
+      renderNominaPrev.apply(this, arguments);
+      renderVacacionesYCalendarios();
+    };
+  }
+
+  const renderAllPrev2 = window.renderAll;
+  if (typeof renderAllPrev2 === "function") {
+    window.renderAll = function() {
+      renderAllPrev2.apply(this, arguments);
+      renderVacacionesYCalendarios();
+    };
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderVacacionesYCalendarios);
+  } else {
+    renderVacacionesYCalendarios();
+  }
+})();
+</script>
+<script>
+(function exportarHistorialCierresEmpleadoPOSV2() {
+function fechaHoyArchivo() {
+return new Date().toISOString().slice(0, 10);
+}
+
+window.exportarHistorialCierresEmpleadoExcel = function() {
+if (typeof XLSX === "undefined") {
+  return alert("No está cargada la librería XLSX para generar el archivo Excel.");
+}
+
+const d = (typeof window.appData === "object" && window.appData) ? window.appData : {};
+const lista = Array.isArray(d.cierresMensualesEmpleados) ? d.cierresMensualesEmpleados : [];
+const encabezados = [
+  "Período",
+  "Empleado",
+  "Fecha",
+  "Efectivo",
+  "Gastos",
+  "B. Loja",
+  "B. Pichincha",
+  "Total",
+  "Acción"
+];
+
+const filas = [];
+filas.push(["Historial Cierres Mensuales por Empleado"]);
+filas.push([]);
+filas.push(encabezados);
+
+if (!lista.length) {
+  filas.push(["Sin cierres por empleado.", "", "", "", "", "", "", "", ""]);
+} else {
+  lista.forEach(cme => {
+    filas.push([
+      cme.periodo || "",
+      cme.nombre || "",
+      cme.fechaCierre || "",
+      Number(cme.efectivoEntregado || 0),
+      Number(cme.gastosCajaChica || 0),
+      Number(cme.bancoLoja || 0),
+      Number(cme.bancoPichincha || 0),
+      Number(cme.totalOperadoMes || 0),
+      "Cerrado"
+    ]);
+  });
+}
+
+const ws = XLSX.utils.aoa_to_sheet(filas);
+const wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, ws, "Cierres_Mes_Empleado");
+XLSX.writeFile(wb, `Historial_Cierres_Mensuales_Empleado_${fechaHoyArchivo()}.xlsx`);
+};
+
+function insertarBotonHistorialCierresEmpleado() {
+const tbodyHistEmp = document.getElementById("tablaCierresMensualesEmpleadosBody");
+if (!tbodyHistEmp || document.getElementById("btnExcelHistorialCierresEmp")) return;
+
+const card = tbodyHistEmp.closest(".bg-white");
+const titulo = card ? card.querySelector("h3") : null;
+if (!card || !titulo) return;
+
+const headerRow = document.createElement("div");
+headerRow.className = "flex flex-wrap justify-between items-center gap-2 mb-3";
+titulo.classList.remove("mb-3");
+headerRow.appendChild(titulo);
+
+const btn = document.createElement("button");
+btn.type = "button";
+btn.id = "btnExcelHistorialCierresEmp";
+btn.onclick = () => window.exportarHistorialCierresEmpleadoExcel();
+btn.className = "px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition no-print";
+btn.innerHTML = `<i class="fa-solid fa-file-excel"></i> Exportar / Imprimir Excel`;
+
+headerRow.appendChild(btn);
+card.prepend(headerRow);
+}
+
+const renderCierreMesPrev = window.renderCierreMes;
+if (typeof renderCierreMesPrev === "function") {
+window.renderCierreMes = function() {
+  renderCierreMesPrev.apply(this, arguments);
+  insertarBotonHistorialCierresEmpleado();
+};
+}
+
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", insertarBotonHistorialCierresEmpleado);
+} else {
+insertarBotonHistorialCierresEmpleado();
+}
+})();
+</script>
 </body>
 </html>
