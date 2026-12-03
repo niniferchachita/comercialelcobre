@@ -1,0 +1,8 @@
+﻿name = "pos-independiente-worker"
+main = "worker.js"
+compatibility_date = "2026-12-02"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pos_independiente_db"
+database_id = "312f635a-0edf-440e-9e61-cfc46ccbdd9b"
