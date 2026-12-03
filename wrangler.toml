@@ -9,3 +9,4 @@ database_id = "312f635a-0edf-440e-9e61-cfc46ccbdd9b"
 
 [assets]
 directory = "./public"
+binding = "ASSETS"

@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const cors = {
@@ -66,4 +66,14 @@
       return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 500, headers: cors });
     }
   }
+};
+
+  if (!url.pathname.startsWith('/api/') && env.ASSETS) {
+    return await env.ASSETS.fetch(request);
+  }
+  return new Response(JSON.stringify({ ok: false, error: 'Ruta no encontrada' }), { status: 404, headers: cors });
+} catch (err) {
+  return new Response(JSON.stringify({ ok: false, error: err.message || 'Error interno' }), { status: 500, headers: cors });
+}
+}
 };
