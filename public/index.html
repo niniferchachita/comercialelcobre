@@ -6198,42 +6198,68 @@ insertarBotonHistorialCierresEmpleado();
 </script>
 <script>
 (function fixNavegacionRespaldosPOSV2() {
-function vincularCierreRespaldos() {
-const viewResp = document.getElementById("view-respaldos");
-const btnResp = document.getElementById("nav-respaldos");
-if (!viewResp) return;
-
-document.querySelectorAll("aside nav button").forEach(btn => {
-  if (btn.id === "nav-respaldos") return;
-  if (btn.getAttribute("data-fix-resp-bound")) return;
-  btn.setAttribute("data-fix-resp-bound", "1");
-  btn.addEventListener("click", () => {
-    viewResp.classList.add("hidden");
+  function cerrarRespaldos() {
+    const viewResp = document.getElementById("view-respaldos");
+    const btnResp = document.getElementById("nav-respaldos");
+    if (viewResp) viewResp.classList.add("hidden");
     if (btnResp) btnResp.classList.remove("sidebar-active");
-  });
-});
+  }
 
-const mainEl = document.querySelector("main");
-if (mainEl && !mainEl.getAttribute("data-resp-obs")) {
-  mainEl.setAttribute("data-resp-obs", "1");
-  const obs = new MutationObserver(() => {
-    if (btnResp && btnResp.classList.contains("sidebar-active")) return;
-    const otraVisible = Array.from(mainEl.querySelectorAll("section[id^='view-']"))
-      .some(s => s.id !== "view-respaldos" && !s.classList.contains("hidden"));
-    if (otraVisible && !viewResp.classList.contains("hidden")) {
-      viewResp.classList.add("hidden");
+  function abrirRespaldos() {
+    document.querySelectorAll("main > section[id^='view-']").forEach(sec => {
+      if (sec.id !== "view-respaldos") sec.classList.add("hidden");
+    });
+    document.querySelectorAll("aside nav button").forEach(b => {
+      b.classList.remove("sidebar-active", "bg-blue-600", "text-white");
+    });
+    const viewResp = document.getElementById("view-respaldos");
+    const btnResp = document.getElementById("nav-respaldos");
+    if (viewResp) viewResp.classList.remove("hidden");
+    if (btnResp) btnResp.classList.add("sidebar-active");
+  }
+
+  function engancharNavegacion() {
+    const btnResp = document.getElementById("nav-respaldos");
+    if (btnResp && !btnResp.getAttribute("data-resp-hook")) {
+      btnResp.setAttribute("data-resp-hook", "1");
+      btnResp.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        abrirRespaldos();
+        if (typeof closeMobileSidebar === "function") closeMobileSidebar();
+      }, true);
     }
-  });
-  obs.observe(mainEl, { attributes: true, subtree: true, attributeFilter: ["class"] });
-}
-}
 
-if (document.readyState === "loading") {
-document.addEventListener("DOMContentLoaded", vincularCierreRespaldos);
-} else {
-vincularCierreRespaldos();
-}
-setTimeout(vincularCierreRespaldos, 400);
+    document.querySelectorAll("aside nav button").forEach(btn => {
+      if (btn.id === "nav-respaldos") return;
+      if (btn.getAttribute("data-cierra-resp-hook")) return;
+      btn.setAttribute("data-cierra-resp-hook", "1");
+      btn.addEventListener("click", () => {
+        cerrarRespaldos();
+        setTimeout(cerrarRespaldos, 50);
+      }, true);
+    });
+
+    ["switchTab", "mostrarSeccion", "cambiarSeccion", "navegarA"].forEach(fnName => {
+      if (typeof window[fnName] === "function" && !window[fnName]._cierraRespWrapped) {
+        const orig = window[fnName];
+        const wrapped = function() {
+          const res = orig.apply(this, arguments);
+          cerrarRespaldos();
+          return res;
+        };
+        wrapped._cierraRespWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", engancharNavegacion);
+  } else {
+    engancharNavegacion();
+  }
+  setInterval(engancharNavegacion, 500);
 })();
 </script>
 </body>
