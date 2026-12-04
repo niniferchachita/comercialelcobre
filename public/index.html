@@ -844,54 +844,51 @@
         </div>
       </div>
     
-      <div id="bloqueCuentasBancariasCxP" class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-blue-200 space-y-4">
+      <div id="bloqueCuentasProveedoresCxP" class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-indigo-200 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
           <div>
-            <h3 class="font-bold text-sm sm:text-base text-gray-800"><i class="fa-solid fa-university text-blue-600 mr-2"></i>Cuentas Bancarias para Pago</h3>
-            <p class="text-xs text-gray-500">Registra cuentas bancarias para seleccionarlas al realizar pagos o abonos a proveedores.</p>
+            <h3 class="font-bold text-sm sm:text-base text-gray-800"><i class="fa-solid fa-building-columns text-indigo-600 mr-2"></i>Números de Cuenta de Proveedores</h3>
+            <p class="text-xs text-gray-500">Registra y consulta los números de cuenta de tus proveedores para realizar pagos o transferencias.</p>
           </div>
-          <span class="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full font-bold">Total: <b id="totalCuentasPagoCount">0</b></span>
+          <span class="text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full font-bold">Cuentas: <b id="totalCuentasProvCxPCount">0</b></span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <input type="hidden" id="ctaPagoEditId" value="">
+          <input type="hidden" id="ctaProvEditId" value="">
           <div class="md:col-span-3">
-            <label class="text-xs text-gray-500 font-semibold block mb-1">Banco</label>
-            <input type="text" id="ctaPagoBanco" list="listaBancosSugeridosCxP" class="w-full border rounded-lg p-2 text-sm" placeholder="Ej: Banco de Loja">
-            <datalist id="listaBancosSugeridosCxP">
-              <option value="Banco de Loja">
-              <option value="Banco Pichincha">
-              <option value="Banco del Pacífico">
-              <option value="Banco Guayaquil">
-            </datalist>
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Proveedor</label>
+            <input type="text" id="ctaProvNombre" class="w-full border rounded-lg p-2 text-sm" placeholder="Nombre del proveedor">
           </div>
           <div class="md:col-span-2">
-            <label class="text-xs text-gray-500 font-semibold block mb-1">Tipo</label>
-            <select id="ctaPagoTipo" class="w-full border rounded-lg p-2 text-sm bg-white">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Banco</label>
+            <input type="text" id="ctaProvBanco" class="w-full border rounded-lg p-2 text-sm" placeholder="Ej: Banco de Loja">
+          </div>
+          <div class="md:col-span-2">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Tipo Cuenta</label>
+            <select id="ctaProvTipo" class="w-full border rounded-lg p-2 text-sm bg-white">
               <option value="Ahorros">Ahorros</option>
               <option value="Corriente">Corriente</option>
             </select>
           </div>
           <div class="md:col-span-3">
             <label class="text-xs text-gray-500 font-semibold block mb-1">N° de Cuenta</label>
-            <input type="text" id="ctaPagoNumero" class="w-full border rounded-lg p-2 text-sm font-mono" placeholder="Ej: 2901234567">
-          </div>
-          <div class="md:col-span-2">
-            <label class="text-xs text-gray-500 font-semibold block mb-1">Titular</label>
-            <input type="text" id="ctaPagoTitular" class="w-full border rounded-lg p-2 text-sm" placeholder="Nombre / Empresa">
+            <input type="text" id="ctaProvNumero" class="w-full border rounded-lg p-2 text-sm font-mono font-bold" placeholder="Número de cuenta">
           </div>
           <div class="md:col-span-2 flex gap-1.5">
-            <button type="button" onclick="guardarCuentaPagoBancaria()" id="btnGuardarCtaPago" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-lg text-xs">Guardar</button>
-            <button type="button" onclick="cancelarEdicionCuentaPago()" id="btnCancelarCtaPago" class="hidden px-2.5 py-2 border rounded-lg text-xs">X</button>
+            <button type="button" onclick="guardarCuentaProveedorCxP()" id="btnGuardarCtaProvCxP" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-3 rounded-lg text-xs">Guardar</button>
+            <button type="button" onclick="cancelarEdicionCuentaProveedorCxP()" id="btnCancelarCtaProvCxP" class="hidden px-2.5 py-2 border rounded-lg text-xs">X</button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div class="md:col-span-4">
-            <input type="text" id="ctaPagoIdentificacion" class="w-full border rounded-lg p-2 text-xs font-mono" placeholder="Cédula / RUC / Referencia (opcional)">
+            <input type="text" id="ctaProvTitular" class="w-full border rounded-lg p-2 text-xs" placeholder="Titular de la cuenta (opcional)">
           </div>
-          <div class="md:col-span-8">
-            <input type="text" id="ctaPagoNota" class="w-full border rounded-lg p-2 text-xs" placeholder="Nota o convenio de pago (opcional)">
+          <div class="md:col-span-4">
+            <input type="text" id="ctaProvIdentificacion" class="w-full border rounded-lg p-2 text-xs font-mono" placeholder="Cédula / RUC (opcional)">
+          </div>
+          <div class="md:col-span-4">
+            <input type="text" id="ctaProvBuscar" oninput="renderCuentasProveedoresCxP()" class="w-full border rounded-lg p-2 text-xs" placeholder="Buscar proveedor o N° cuenta...">
           </div>
         </div>
 
@@ -899,15 +896,15 @@
           <table class="w-full text-left text-xs whitespace-nowrap">
             <thead class="bg-gray-50 text-gray-500 uppercase border-b">
               <tr>
+                <th class="p-2">Proveedor</th>
                 <th class="p-2">Banco</th>
                 <th class="p-2">Tipo</th>
                 <th class="p-2">N° Cuenta</th>
-                <th class="p-2">Titular</th>
-                <th class="p-2">Identificación</th>
+                <th class="p-2">Titular / RUC</th>
                 <th class="p-2 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody id="tablaCuentasPagoBancariasBody" class="divide-y text-gray-700"></tbody>
+            <tbody id="tablaCuentasProveedoresCxPBody" class="divide-y text-gray-700"></tbody>
           </table>
         </div>
       </div>
@@ -4322,182 +4319,215 @@
     return nomItem !== "" && nomObj !== "" && nomItem === nomObj;
   }
 
-  function cerrarModalDetalle() {
-    const modal = document.getElementById("modalDetalleMensualEmpleado");
-    if (!modal) return;
-    modal.classList.add("hidden");
-    modal.style.display = "none";
+  function asegurarModalDetalle() {
+    let modal = document.getElementById("modalDetalleMensualEmpleado");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "modalDetalleMensualEmpleado";
+      modal.className = "fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 hidden";
+      modal.innerHTML = `
+        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full p-4 space-y-3">
+          <div class="flex items-start justify-between border-b pb-2">
+            <div>
+              <h3 id="tituloModalDetalleEmp" class="font-bold text-base text-gray-800">Detalle Mensual</h3>
+              <p id="subtituloModalDetalleEmp" class="text-xs text-gray-500"></p>
+            </div>
+            <button type="button" id="btnCerrarModalDetalleEmp" class="text-gray-500 hover:text-gray-800 font-bold px-2">✕</button>
+          </div>
+          <div id="contenidoModalDetalleEmp"></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    const btnCerrar = document.getElementById("btnCerrarModalDetalleEmp");
+    if (btnCerrar && !btnCerrar._cerrarHooked) {
+      btnCerrar._cerrarHooked = true;
+      btnCerrar.addEventListener("click", () => {
+        modal.classList.add("hidden");
+        modal.style.display = "none";
+      });
+    }
+
+    if (!modal._backdropHooked) {
+      modal._backdropHooked = true;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) {
+          modal.classList.add("hidden");
+          modal.style.display = "none";
+        }
+      });
+    }
+
+    return modal;
   }
 
   window.verDetalleMensualEmpleado = function(userIdOrNombre, nombreFallback) {
-    const data = (typeof appData !== "undefined" && appData) ? appData : (window.appData || {});
-    const usuarios = Array.isArray(data.usuarios) ? data.usuarios : [];
-    const emp = usuarios.find(u =>
-      String(u.id) === String(userIdOrNombre) ||
-      String(u.nombre || "").trim().toLowerCase() === String(userIdOrNombre || nombreFallback || "").trim().toLowerCase()
-    ) || { id: userIdOrNombre, nombre: nombreFallback || String(userIdOrNombre || "Usuario"), rol: "usuario" };
+    try {
+      const data = window.appData || {};
+      const usuarios = Array.isArray(data.usuarios) ? data.usuarios : [];
+      const emp = usuarios.find(u =>
+        String(u.id) === String(userIdOrNombre) ||
+        String(u.nombre || "").trim().toLowerCase() === String(userIdOrNombre || nombreFallback || "").trim().toLowerCase()
+      ) || { id: userIdOrNombre, nombre: nombreFallback || String(userIdOrNombre || "Usuario"), rol: "usuario" };
 
-    const mes = obtenerMesActivo();
-    const todo = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
-    const enMes = (it) => todo || !mes || extraerMes(it) === mes;
+      const mes = obtenerMesActivo();
+      const todo = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
+      const enMes = (it) => todo || !mes || extraerMes(it) === mes;
 
-    const cierres = (data.historialCierres || []).filter(c => coincideUsuario(c, emp, nombreFallback) && enMes(c));
-    const gastos = (data.movimientosGenerales || []).filter(m => coincideUsuario(m, emp, nombreFallback) && m.tipo === "egreso" && enMes(m));
-    const bancos = (data.transferenciasBancos || []).filter(t => coincideUsuario(t, emp, nombreFallback) && enMes(t));
+      const cierres = (data.historialCierres || []).filter(c => coincideUsuario(c, emp, nombreFallback) && enMes(c));
+      const gastos = (data.movimientosGenerales || []).filter(m => coincideUsuario(m, emp, nombreFallback) && m.tipo === "egreso" && enMes(m));
+      const bancos = (data.transferenciasBancos || []).filter(t => coincideUsuario(t, emp, nombreFallback) && enMes(t));
 
-    const totEntregado = cierres.reduce((a, c) => a + (Number(c.montoContado) || 0), 0);
-    const totDif = cierres.reduce((a, c) => a + (Number(c.diferencia) || 0), 0);
-    const totGastos = gastos.reduce((a, m) => a + (Number(m.monto) || 0), 0);
+      const totEntregado = cierres.reduce((a, c) => a + (Number(c.montoContado) || 0), 0);
+      const totDif = cierres.reduce((a, c) => a + (Number(c.diferencia) || 0), 0);
+      const totGastos = gastos.reduce((a, m) => a + (Number(m.monto) || 0), 0);
 
-    let totLoja = 0, totPich = 0;
-    bancos.forEach(t => {
-      const val = (t.tipo === "ingreso" ? 1 : -1) * (Number(t.monto) || 0);
-      if (String(t.banco || "").toLowerCase().includes("loja")) totLoja += val;
-      else totPich += val;
-    });
+      let totLoja = 0, totPich = 0;
+      bancos.forEach(t => {
+        const val = (t.tipo === "ingreso" ? 1 : -1) * (Number(t.monto) || 0);
+        if (String(t.banco || "").toLowerCase().includes("loja")) totLoja += val;
+        else totPich += val;
+      });
 
-    const totalOperado = Number((totEntregado + totGastos + totLoja + totPich).toFixed(2));
+      const totalOperado = Number((totEntregado + totGastos + totLoja + totPich).toFixed(2));
 
-    const modal = document.getElementById("modalDetalleMensualEmpleado");
-    const elTit = document.getElementById("tituloModalDetalleEmp");
-    const elSub = document.getElementById("subtituloModalDetalleEmp");
-    const elCont = document.getElementById("contenidoModalDetalleEmp");
-    if (!modal || !elCont) return;
+      const modal = asegurarModalDetalle();
+      const elTit = document.getElementById("tituloModalDetalleEmp");
+      const elSub = document.getElementById("subtituloModalDetalleEmp");
+      const elCont = document.getElementById("contenidoModalDetalleEmp");
 
-    if (elTit) elTit.innerText = `Detalle Mensual: ${emp.nombre}`;
-    if (elSub) elSub.innerText = `Período: ${todo ? "Acumulado" : mes} · Rol: ${emp.rol || "usuario"}`;
+      if (elTit) elTit.innerText = `Detalle Mensual: ${emp.nombre}`;
+      if (elSub) elSub.innerText = `Período: ${todo ? "Acumulado" : mes} · Rol: ${emp.rol || "usuario"}`;
 
-    const filasCierres = cierres.length
-      ? cierres.map(c => `
-          <tr>
-            <td class="p-1.5 font-mono text-[11px]">${c.fechaHora || "-"}</td>
-            <td class="p-1.5 text-right font-mono font-bold">${Number(c.montoContado || 0).toFixed(2)}</td>
-            <td class="p-1.5 text-right font-mono">${Number(c.diferencia || 0) >= 0 ? "+" : ""}${Number(c.diferencia || 0).toFixed(2)}</td>
-            <td class="p-1.5 text-center">${c.aprobadoCajaGeneral ? "Aprobado" : "Pendiente"}</td>
-            <td class="p-1.5">${c.observacionAdmin || "Sin novedad"}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+      const filasCierres = cierres.length
+        ? cierres.map(c => `
+            <tr>
+              <td class="p-1.5 font-mono text-[11px]">${c.fechaHora || "-"}</td>
+              <td class="p-1.5 text-right font-mono font-bold">${Number(c.montoContado || 0).toFixed(2)}</td>
+              <td class="p-1.5 text-right font-mono">${Number(c.diferencia || 0) >= 0 ? "+" : ""}${Number(c.diferencia || 0).toFixed(2)}</td>
+              <td class="p-1.5 text-center">${c.aprobadoCajaGeneral ? "Aprobado" : "Pendiente"}</td>
+              <td class="p-1.5">${c.observacionAdmin || "Sin novedad"}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
 
-    const filasGastos = gastos.length
-      ? gastos.map(g => `
-          <tr>
-            <td class="p-1.5 font-mono text-[11px]">${g.fechaHora || "-"}</td>
-            <td class="p-1.5">${g.origen || "Caja Chica"}</td>
-            <td class="p-1.5">${g.concepto || "-"}</td>
-            <td class="p-1.5 text-right font-mono font-bold text-rose-600">-${Number(g.monto || 0).toFixed(2)}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="4" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+      const filasGastos = gastos.length
+        ? gastos.map(g => `
+            <tr>
+              <td class="p-1.5 font-mono text-[11px]">${g.fechaHora || "-"}</td>
+              <td class="p-1.5">${g.origen || "Caja Chica"}</td>
+              <td class="p-1.5">${g.concepto || "-"}</td>
+              <td class="p-1.5 text-right font-mono font-bold text-rose-600">-${Number(g.monto || 0).toFixed(2)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
 
-    const filasBancos = bancos.length
-      ? bancos.map(t => `
-          <tr>
-            <td class="p-1.5 font-mono text-[11px]">${t.fechaHora || "-"}</td>
-            <td class="p-1.5 font-semibold">${t.banco || "-"}</td>
-            <td class="p-1.5 font-mono text-[11px]">${t.comprobante || "-"}</td>
-            <td class="p-1.5">${t.concepto || "-"}</td>
-            <td class="p-1.5 text-right font-mono font-bold">${t.tipo === "ingreso" ? "+" : "-"}${Number(t.monto || 0).toFixed(2)}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+      const filasBancos = bancos.length
+        ? bancos.map(t => `
+            <tr>
+              <td class="p-1.5 font-mono text-[11px]">${t.fechaHora || "-"}</td>
+              <td class="p-1.5 font-semibold">${t.banco || "-"}</td>
+              <td class="p-1.5 font-mono text-[11px]">${t.comprobante || "-"}</td>
+              <td class="p-1.5">${t.concepto || "-"}</td>
+              <td class="p-1.5 text-right font-mono font-bold">${t.tipo === "ingreso" ? "+" : "-"}${Number(t.monto || 0).toFixed(2)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
 
-    elCont.innerHTML = `
-      <div class="space-y-3 max-h-[70vh] overflow-y-auto pr-1 text-xs">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-2 rounded-lg bg-slate-50 border">
-            <span class="text-[10px] uppercase text-gray-500 font-bold block">Turnos</span>
-            <b class="text-sm font-mono">${cierres.length}</b>
+      if (elCont) {
+        elCont.innerHTML = `
+          <div class="space-y-3 max-h-[70vh] overflow-y-auto pr-1 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="p-2 rounded-lg bg-slate-50 border">
+                <span class="text-[10px] uppercase text-gray-500 font-bold block">Turnos</span>
+                <b class="text-sm font-mono">${cierres.length}</b>
+              </div>
+              <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                <span class="text-[10px] uppercase text-emerald-800 font-bold block">Efectivo</span>
+                <b class="text-sm font-mono text-emerald-700">${totEntregado.toFixed(2)}</b>
+              </div>
+              <div class="p-2 rounded-lg bg-rose-50 border border-rose-200">
+                <span class="text-[10px] uppercase text-rose-800 font-bold block">Gastos</span>
+                <b class="text-sm font-mono text-rose-700">-${totGastos.toFixed(2)}</b>
+              </div>
+              <div class="p-2 rounded-lg bg-blue-50 border border-blue-200">
+                <span class="text-[10px] uppercase text-blue-800 font-bold block">Total Mes</span>
+                <b class="text-sm font-mono text-blue-700">${totalOperado.toFixed(2)}</b>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 text-[11px] bg-gray-50 px-3 py-1.5 rounded-lg border">
+              <span>Banco de Loja: <b class="font-mono">${totLoja.toFixed(2)}</b></span>
+              <span>Banco Pichincha: <b class="font-mono">${totPich.toFixed(2)}</b></span>
+              <span>Diferencia: <b class="font-mono">${totDif >= 0 ? "+" : ""}${totDif.toFixed(2)}</b></span>
+            </div>
+
+            <div>
+              <div class="font-bold text-gray-700 mb-1">Cierres de Turno (${cierres.length})</div>
+              <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-left text-[11px] whitespace-nowrap">
+                  <thead class="bg-gray-100 text-gray-600 uppercase">
+                    <tr>
+                      <th class="p-1.5">Fecha</th>
+                      <th class="p-1.5 text-right">Contado</th>
+                      <th class="p-1.5 text-right">Dif.</th>
+                      <th class="p-1.5 text-center">Estado</th>
+                      <th class="p-1.5">Observación</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y">${filasCierres}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <div class="font-bold text-gray-700 mb-1">Gastos / Salidas (${gastos.length})</div>
+              <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-left text-[11px] whitespace-nowrap">
+                  <thead class="bg-gray-100 text-gray-600 uppercase">
+                    <tr>
+                      <th class="p-1.5">Fecha</th>
+                      <th class="p-1.5">Origen</th>
+                      <th class="p-1.5">Concepto</th>
+                      <th class="p-1.5 text-right">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y">${filasGastos}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <div class="font-bold text-gray-700 mb-1">Transferencias Bancarias (${bancos.length})</div>
+              <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-left text-[11px] whitespace-nowrap">
+                  <thead class="bg-gray-100 text-gray-600 uppercase">
+                    <tr>
+                      <th class="p-1.5">Fecha</th>
+                      <th class="p-1.5">Banco</th>
+                      <th class="p-1.5">Ref.</th>
+                      <th class="p-1.5">Detalle</th>
+                      <th class="p-1.5 text-right">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y">${filasBancos}</tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
-            <span class="text-[10px] uppercase text-emerald-800 font-bold block">Efectivo</span>
-            <b class="text-sm font-mono text-emerald-700">${totEntregado.toFixed(2)}</b>
-          </div>
-          <div class="p-2 rounded-lg bg-rose-50 border border-rose-200">
-            <span class="text-[10px] uppercase text-rose-800 font-bold block">Gastos</span>
-            <b class="text-sm font-mono text-rose-700">-${totGastos.toFixed(2)}</b>
-          </div>
-          <div class="p-2 rounded-lg bg-blue-50 border border-blue-200">
-            <span class="text-[10px] uppercase text-blue-800 font-bold block">Total Mes</span>
-            <b class="text-sm font-mono text-blue-700">${totalOperado.toFixed(2)}</b>
-          </div>
-        </div>
+        `;
+      }
 
-        <div class="flex flex-wrap gap-3 text-[11px] bg-gray-50 px-3 py-1.5 rounded-lg border">
-          <span>Banco de Loja: <b class="font-mono">${totLoja.toFixed(2)}</b></span>
-          <span>Banco Pichincha: <b class="font-mono">${totPich.toFixed(2)}</b></span>
-          <span>Diferencia: <b class="font-mono">${totDif >= 0 ? "+" : ""}${totDif.toFixed(2)}</b></span>
-        </div>
-
-        <div>
-          <div class="font-bold text-gray-700 mb-1">Cierres de Turno (${cierres.length})</div>
-          <div class="overflow-x-auto border rounded-lg">
-            <table class="w-full text-left text-[11px] whitespace-nowrap">
-              <thead class="bg-gray-100 text-gray-600 uppercase">
-                <tr>
-                  <th class="p-1.5">Fecha</th>
-                  <th class="p-1.5 text-right">Contado</th>
-                  <th class="p-1.5 text-right">Dif.</th>
-                  <th class="p-1.5 text-center">Estado</th>
-                  <th class="p-1.5">Observación</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y">${filasCierres}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div>
-          <div class="font-bold text-gray-700 mb-1">Gastos / Salidas (${gastos.length})</div>
-          <div class="overflow-x-auto border rounded-lg">
-            <table class="w-full text-left text-[11px] whitespace-nowrap">
-              <thead class="bg-gray-100 text-gray-600 uppercase">
-                <tr>
-                  <th class="p-1.5">Fecha</th>
-                  <th class="p-1.5">Origen</th>
-                  <th class="p-1.5">Concepto</th>
-                  <th class="p-1.5 text-right">Monto</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y">${filasGastos}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div>
-          <div class="font-bold text-gray-700 mb-1">Transferencias Bancarias (${bancos.length})</div>
-          <div class="overflow-x-auto border rounded-lg">
-            <table class="w-full text-left text-[11px] whitespace-nowrap">
-              <thead class="bg-gray-100 text-gray-600 uppercase">
-                <tr>
-                  <th class="p-1.5">Fecha</th>
-                  <th class="p-1.5">Banco</th>
-                  <th class="p-1.5">Ref.</th>
-                  <th class="p-1.5">Detalle</th>
-                  <th class="p-1.5 text-right">Monto</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y">${filasBancos}</tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-
-    modal.classList.remove("hidden");
-    modal.style.display = "flex";
-    modal.style.zIndex = "9999";
+      modal.classList.remove("hidden");
+      modal.style.display = "flex";
+      modal.style.zIndex = "9999";
+    } catch (err) {
+      console.error("Error al abrir detalle:", err);
+    }
   };
 
   document.addEventListener("click", (e) => {
-    const modal = document.getElementById("modalDetalleMensualEmpleado");
-    if (modal && (e.target === modal || e.target.closest("#modalDetalleMensualEmpleado button[class*='fa-xmark']"))) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      cerrarModalDetalle();
-      return;
-    }
-
     const btn = e.target.closest("button");
     if (!btn) return;
     const texto = String(btn.textContent || "").trim().toLowerCase();
@@ -4515,188 +4545,192 @@
 })();
 </script>
 <script>
-(function cuentasBancariasCxPPOSV2() {
+(function cuentasProveedoresCxPPOSV2() {
   if (typeof appData === 'object' && appData) {
-    if (!Array.isArray(appData.cuentasPagoBancarias)) {
+    if (!Array.isArray(appData.cuentasProveedoresCxP)) {
       try {
-        appData.cuentasPagoBancarias = JSON.parse(localStorage.getItem('pos_cf_cuentas_pago_bancos') || '[]');
+        appData.cuentasProveedoresCxP = JSON.parse(localStorage.getItem('pos_cf_cuentas_proveedores_cxp') || '[]');
       } catch (e) {
-        appData.cuentasPagoBancarias = [];
+        appData.cuentasProveedoresCxP = [];
       }
     }
   }
 
-  function guardarLocalCuentasPago() {
+  function guardarLocalCuentasProv() {
     try {
-      localStorage.setItem('pos_cf_cuentas_pago_bancos', JSON.stringify(appData.cuentasPagoBancarias || []));
+      localStorage.setItem('pos_cf_cuentas_proveedores_cxp', JSON.stringify(appData.cuentasProveedoresCxP || []));
     } catch (e) {}
   }
 
-  if (typeof guardarDatosLocales === 'function' && !guardarDatosLocales._ctaPagoWrapped) {
+  if (typeof guardarDatosLocales === 'function' && !guardarDatosLocales._ctaProvWrapped) {
     const _origLoc = guardarDatosLocales;
     guardarDatosLocales = function() {
       _origLoc.apply(this, arguments);
-      guardarLocalCuentasPago();
+      guardarLocalCuentasProv();
     };
-    guardarDatosLocales._ctaPagoWrapped = true;
+    guardarDatosLocales._ctaProvWrapped = true;
   }
 
-  if (typeof construirSnapshotEstado === 'function' && !construirSnapshotEstado._ctaPagoWrapped) {
+  if (typeof construirSnapshotEstado === 'function' && !construirSnapshotEstado._ctaProvWrapped) {
     const _origSnap = construirSnapshotEstado;
     construirSnapshotEstado = function() {
       const s = _origSnap.apply(this, arguments);
-      s.cuentasPagoBancarias = appData.cuentasPagoBancarias || [];
+      s.cuentasProveedoresCxP = appData.cuentasProveedoresCxP || [];
       return s;
     };
-    construirSnapshotEstado._ctaPagoWrapped = true;
+    construirSnapshotEstado._ctaProvWrapped = true;
   }
 
-  if (typeof cargarDatosDesdeNube === 'function' && !cargarDatosDesdeNube._ctaPagoWrapped) {
+  if (typeof cargarDatosDesdeNube === 'function' && !cargarDatosDesdeNube._ctaProvWrapped) {
     const _origLoad = cargarDatosDesdeNube;
     cargarDatosDesdeNube = async function() {
-      const prev = JSON.parse(JSON.stringify(appData.cuentasPagoBancarias || []));
+      const prev = JSON.parse(JSON.stringify(appData.cuentasProveedoresCxP || []));
       const res = await _origLoad.apply(this, arguments);
-      if (Array.isArray(appData.cuentasPagoBancarias) && appData.cuentasPagoBancarias.length) {
-        guardarLocalCuentasPago();
+      if (Array.isArray(appData.cuentasProveedoresCxP) && appData.cuentasProveedoresCxP.length) {
+        guardarLocalCuentasProv();
       } else if (prev.length) {
-        appData.cuentasPagoBancarias = prev;
+        appData.cuentasProveedoresCxP = prev;
       }
-      renderCuentasPagoBancarias();
+      renderCuentasProveedoresCxP();
       return res;
     };
-    cargarDatosDesdeNube._ctaPagoWrapped = true;
+    cargarDatosDesdeNube._ctaProvWrapped = true;
   }
 
-  window.cancelarEdicionCuentaPago = function() {
-    document.getElementById('ctaPagoEditId').value = '';
-    document.getElementById('ctaPagoBanco').value = '';
-    document.getElementById('ctaPagoTipo').value = 'Ahorros';
-    document.getElementById('ctaPagoNumero').value = '';
-    document.getElementById('ctaPagoTitular').value = '';
-    document.getElementById('ctaPagoIdentificacion').value = '';
-    document.getElementById('ctaPagoNota').value = '';
-    const btnG = document.getElementById('btnGuardarCtaPago');
-    const btnC = document.getElementById('btnCancelarCtaPago');
+  window.cancelarEdicionCuentaProveedorCxP = function() {
+    document.getElementById('ctaProvEditId').value = '';
+    document.getElementById('ctaProvNombre').value = '';
+    document.getElementById('ctaProvBanco').value = '';
+    document.getElementById('ctaProvTipo').value = 'Ahorros';
+    document.getElementById('ctaProvNumero').value = '';
+    document.getElementById('ctaProvTitular').value = '';
+    document.getElementById('ctaProvIdentificacion').value = '';
+    const btnG = document.getElementById('btnGuardarCtaProvCxP');
+    const btnC = document.getElementById('btnCancelarCtaProvCxP');
     if (btnG) btnG.innerText = 'Guardar';
     if (btnC) btnC.classList.add('hidden');
   };
 
-  window.guardarCuentaPagoBancaria = async function() {
-    const editId = document.getElementById('ctaPagoEditId')?.value || '';
-    const banco = (document.getElementById('ctaPagoBanco')?.value || '').trim();
-    const tipo = (document.getElementById('ctaPagoTipo')?.value || 'Ahorros').trim();
-    const numero = (document.getElementById('ctaPagoNumero')?.value || '').trim();
-    const titular = (document.getElementById('ctaPagoTitular')?.value || '').trim();
-    const identificacion = (document.getElementById('ctaPagoIdentificacion')?.value || '').trim();
-    const nota = (document.getElementById('ctaPagoNota')?.value || '').trim();
+  window.guardarCuentaProveedorCxP = async function() {
+    const editId = document.getElementById('ctaProvEditId')?.value || '';
+    const proveedor = (document.getElementById('ctaProvNombre')?.value || '').trim();
+    const banco = (document.getElementById('ctaProvBanco')?.value || '').trim();
+    const tipo = (document.getElementById('ctaProvTipo')?.value || 'Ahorros').trim();
+    const numero = (document.getElementById('ctaProvNumero')?.value || '').trim();
+    const titular = (document.getElementById('ctaProvTitular')?.value || '').trim();
+    const identificacion = (document.getElementById('ctaProvIdentificacion')?.value || '').trim();
 
-    if (!banco || !numero) {
-      return alert('Ingresa al menos el Banco y el Número de Cuenta.');
+    if (!proveedor || !numero) {
+      return alert('Ingresa el nombre del proveedor y el número de cuenta.');
     }
 
     if (editId) {
-      const obj = (appData.cuentasPagoBancarias || []).find(c => String(c.id) === String(editId));
+      const obj = (appData.cuentasProveedoresCxP || []).find(c => String(c.id) === String(editId));
       if (obj) {
+        obj.proveedor = proveedor;
         obj.banco = banco;
         obj.tipo = tipo;
         obj.numero = numero;
         obj.titular = titular;
         obj.identificacion = identificacion;
-        obj.nota = nota;
       }
-      cancelarEdicionCuentaPago();
+      cancelarEdicionCuentaProveedorCxP();
     } else {
-      appData.cuentasPagoBancarias.unshift({
+      appData.cuentasProveedoresCxP.unshift({
         id: Date.now(),
+        proveedor,
         banco,
         tipo,
         numero,
         titular,
-        identificacion,
-        nota
+        identificacion
       });
-      cancelarEdicionCuentaPago();
+      cancelarEdicionCuentaProveedorCxP();
     }
 
-    guardarLocalCuentasPago();
+    guardarLocalCuentasProv();
     if (typeof guardarEnNube === 'function') {
       await guardarEnNube();
     }
-    renderCuentasPagoBancarias();
+    renderCuentasProveedoresCxP();
   };
 
-  window.editarCuentaPagoBancaria = function(id) {
-    const c = (appData.cuentasPagoBancarias || []).find(i => String(i.id) === String(id));
+  window.editarCuentaProveedorCxP = function(id) {
+    const c = (appData.cuentasProveedoresCxP || []).find(i => String(i.id) === String(id));
     if (!c) return;
-    document.getElementById('ctaPagoEditId').value = c.id;
-    document.getElementById('ctaPagoBanco').value = c.banco || '';
-    document.getElementById('ctaPagoTipo').value = c.tipo || 'Ahorros';
-    document.getElementById('ctaPagoNumero').value = c.numero || '';
-    document.getElementById('ctaPagoTitular').value = c.titular || '';
-    document.getElementById('ctaPagoIdentificacion').value = c.identificacion || '';
-    document.getElementById('ctaPagoNota').value = c.nota || '';
-    const btnG = document.getElementById('btnGuardarCtaPago');
-    const btnC = document.getElementById('btnCancelarCtaPago');
+    document.getElementById('ctaProvEditId').value = c.id;
+    document.getElementById('ctaProvNombre').value = c.proveedor || '';
+    document.getElementById('ctaProvBanco').value = c.banco || '';
+    document.getElementById('ctaProvTipo').value = c.tipo || 'Ahorros';
+    document.getElementById('ctaProvNumero').value = c.numero || '';
+    document.getElementById('ctaProvTitular').value = c.titular || '';
+    document.getElementById('ctaProvIdentificacion').value = c.identificacion || '';
+    const btnG = document.getElementById('btnGuardarCtaProvCxP');
+    const btnC = document.getElementById('btnCancelarCtaProvCxP');
     if (btnG) btnG.innerText = 'Actualizar';
     if (btnC) btnC.classList.remove('hidden');
   };
 
-  window.eliminarCuentaPagoBancaria = async function(id) {
-    if (!confirm('¿Eliminar esta cuenta bancaria de pago?')) return;
-    appData.cuentasPagoBancarias = (appData.cuentasPagoBancarias || []).filter(i => String(i.id) !== String(id));
-    guardarLocalCuentasPago();
+  window.eliminarCuentaProveedorCxP = async function(id) {
+    if (!confirm('¿Eliminar esta cuenta de proveedor?')) return;
+    appData.cuentasProveedoresCxP = (appData.cuentasProveedoresCxP || []).filter(i => String(i.id) !== String(id));
+    guardarLocalCuentasProv();
     if (typeof guardarEnNube === 'function') {
       await guardarEnNube();
     }
-    renderCuentasPagoBancarias();
+    renderCuentasProveedoresCxP();
   };
 
-  window.usarCuentaPagoEnAbono = function(id) {
-    const c = (appData.cuentasPagoBancarias || []).find(i => String(i.id) === String(id));
+  window.usarCuentaProveedorCxP = function(id) {
+    const c = (appData.cuentasProveedoresCxP || []).find(i => String(i.id) === String(id));
     if (!c) return;
     const selMedio = document.getElementById('abonoCxPMedio');
-    if (selMedio) {
-      const bLower = String(c.banco || '').toLowerCase();
+    if (selMedio && c.banco) {
+      const bLower = String(c.banco).toLowerCase();
       if (bLower.includes('pichincha')) selMedio.value = 'Banco Pichincha';
       else if (bLower.includes('loja')) selMedio.value = 'Banco de Loja';
-      else {
-        const existeOpt = Array.from(selMedio.options).some(o => o.value === c.banco);
-        if (!existeOpt) {
-          const opt = document.createElement('option');
-          opt.value = c.banco;
-          opt.text = c.banco + ' (' + c.numero + ')';
-          selMedio.appendChild(opt);
-        }
-        selMedio.value = c.banco;
-      }
     }
-    alert('Cuenta seleccionada: ' + c.banco + ' - ' + c.numero + ' (' + (c.titular || 'Sin titular') + '). Abre "Abonar" en la factura para usarla.');
+    if (navigator.clipboard && c.numero) {
+      navigator.clipboard.writeText(String(c.numero)).catch(() => {});
+    }
+    alert('Proveedor: ' + c.proveedor + ' | ' + (c.banco || 'Banco') + ' (' + (c.tipo || 'Ahorros') + ') | N° Cuenta: ' + c.numero);
   };
 
-  window.renderCuentasPagoBancarias = function() {
-    const tbody = document.getElementById('tablaCuentasPagoBancariasBody');
-    const badge = document.getElementById('totalCuentasPagoCount');
-    const lista = Array.isArray(appData.cuentasPagoBancarias) ? appData.cuentasPagoBancarias : [];
-    if (badge) badge.innerText = String(lista.length);
+  window.renderCuentasProveedoresCxP = function() {
+    const tbody = document.getElementById('tablaCuentasProveedoresCxPBody');
+    const badge = document.getElementById('totalCuentasProvCxPCount');
+    const q = (document.getElementById('ctaProvBuscar')?.value || '').trim().toLowerCase();
+    const todas = Array.isArray(appData.cuentasProveedoresCxP) ? appData.cuentasProveedoresCxP : [];
+    if (badge) badge.innerText = String(todas.length);
     if (!tbody) return;
+
+    const lista = q
+      ? todas.filter(c =>
+          String(c.proveedor || '').toLowerCase().includes(q) ||
+          String(c.banco || '').toLowerCase().includes(q) ||
+          String(c.numero || '').toLowerCase().includes(q) ||
+          String(c.titular || '').toLowerCase().includes(q) ||
+          String(c.identificacion || '').toLowerCase().includes(q)
+        )
+      : todas;
 
     tbody.innerHTML = lista.map(c => `
       <tr>
-        <td class="p-2 font-bold text-gray-800">${c.banco || '-'}</td>
+        <td class="p-2 font-bold text-gray-800">${c.proveedor || '-'}</td>
+        <td class="p-2">${c.banco || '-'}</td>
         <td class="p-2">${c.tipo || 'Ahorros'}</td>
-        <td class="p-2 font-mono font-semibold text-blue-700">${c.numero || '-'}</td>
-        <td class="p-2">${c.titular || '-'}</td>
-        <td class="p-2 font-mono text-[11px]">${c.identificacion || '-'}</td>
+        <td class="p-2 font-mono font-bold text-indigo-700">${c.numero || '-'}</td>
+        <td class="p-2 text-[11px]">${[c.titular, c.identificacion].filter(Boolean).join(' · ') || '-'}</td>
         <td class="p-2 text-center space-x-1.5">
-          <button type="button" onclick="usarCuentaPagoEnAbono('${c.id}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Usar</button>
-          <button type="button" onclick="editarCuentaPagoBancaria('${c.id}')" class="text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
-          <button type="button" onclick="eliminarCuentaPagoBancaria('${c.id}')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" onclick="usarCuentaProveedorCxP('${c.id}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Usar</button>
+          <button type="button" onclick="editarCuentaProveedorCxP('${c.id}')" class="text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button type="button" onclick="eliminarCuentaProveedorCxP('${c.id}')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>
         </td>
       </tr>
-    `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin cuentas bancarias registradas.</td></tr>';
+    `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin cuentas de proveedores registradas.</td></tr>';
   };
 
-  renderCuentasPagoBancarias();
+  renderCuentasProveedoresCxP();
 })();
 </script>
 </body>
