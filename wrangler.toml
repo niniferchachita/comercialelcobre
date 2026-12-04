@@ -1,4 +1,4 @@
-name = "pos-independiente-worker"
+name = "comercialelcobre"
 main = "worker.js"
 compatibility_date = "2026-12-02"
 
