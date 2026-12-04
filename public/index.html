@@ -4011,6 +4011,204 @@
   }
 })();
 </script>
+<script>
+(function detalleDetalladoCajeroPOSV2() {
+  function obtenerMesModal() {
+    const inp = document.getElementById("cierreMesPeriodoInput");
+    if (inp && inp.value) return inp.value;
+    if (window.__mesFiltroPOS) return window.__mesFiltroPOS;
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function extraerMesRegistroModal(item) {
+    if (!item) return "";
+    if (item.periodo) {
+      const mPer = String(item.periodo).match(/\b(\d{4})-(\d{2})\b/);
+      if (mPer) return `${mPer[1]}-${mPer[2]}`;
+    }
+    const texto = String(item.fechaHora || item.fechaCierre || item.fechaArchivo || "");
+    const mIso = texto.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+    if (mIso) return `${mIso[1]}-${mIso[2]}`;
+    const mLat = texto.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+    if (mLat) {
+      const mm = mLat[2].padStart(2, "0");
+      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+      return `${yyyy}-${mm}`;
+    }
+    if (typeof item.id === "number" && item.id > 1000000000000) {
+      const d = new Date(item.id);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    return "";
+  }
+
+  function esMismoUsuarioModal(item, user) {
+    if (!item || !user) return false;
+    const idItem = item.cajeroId ?? item.usuarioId;
+    if (idItem !== undefined && idItem !== null && String(idItem) === String(user.id)) return true;
+    const nomItem = String(item.cajeroNombre || item.usuario || "").trim().toLowerCase();
+    return nomItem !== "" && nomItem === String(user.nombre || "").trim().toLowerCase();
+  }
+
+  window.verDetalleMensualEmpleado = function(userId) {
+    const data = window.appData || {};
+    const emp = (data.usuarios || []).find(u => String(u.id) === String(userId));
+    if (!emp) return;
+
+    const mes = obtenerMesModal();
+    const todo = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
+    const dentroMes = (item) => todo || !mes || extraerMesRegistroModal(item) === mes;
+
+    const cierres = (data.historialCierres || []).filter(c => esMismoUsuarioModal(c, emp) && dentroMes(c));
+    const gastos = (data.movimientosGenerales || []).filter(m => esMismoUsuarioModal(m, emp) && m.tipo === "egreso" && dentroMes(m));
+    const bancos = (data.transferenciasBancos || []).filter(t => esMismoUsuarioModal(t, emp) && dentroMes(t));
+
+    const totEntregado = cierres.reduce((a, c) => a + (Number(c.montoContado) || 0), 0);
+    const totDif = cierres.reduce((a, c) => a + (Number(c.diferencia) || 0), 0);
+    const totGastos = gastos.reduce((a, m) => a + (Number(m.monto) || 0), 0);
+
+    let totLoja = 0, totPich = 0;
+    bancos.forEach(t => {
+      const val = (t.tipo === "ingreso" ? 1 : -1) * (Number(t.monto) || 0);
+      if (t.banco === "Banco de Loja") totLoja += val;
+      else totPich += val;
+    });
+
+    const totalOperado = Number((totEntregado + totGastos + totLoja + totPich).toFixed(2));
+
+    const elTit = document.getElementById("tituloModalDetalleEmp");
+    const elSub = document.getElementById("subtituloModalDetalleEmp");
+    const elCont = document.getElementById("contenidoModalDetalleEmp");
+    const modal = document.getElementById("modalDetalleMensualEmpleado");
+    if (!elCont || !modal) return;
+
+    if (elTit) elTit.innerText = `Detalle Mensual: ${emp.nombre}`;
+    if (elSub) elSub.innerText = `Período: ${todo ? "Acumulado" : mes} · Rol: ${emp.rol || "usuario"}`;
+
+    const filasCierres = cierres.length
+      ? cierres.map(c => `
+          <tr>
+            <td class="p-1.5 font-mono text-[11px]">${c.fechaHora || "-"}</td>
+            <td class="p-1.5 text-right font-mono font-bold">${Number(c.montoContado || 0).toFixed(2)}</td>
+            <td class="p-1.5 text-right font-mono ${Number(c.diferencia || 0) < 0 ? "text-rose-600" : "text-emerald-700"}">${Number(c.diferencia || 0) >= 0 ? "+" : ""}${Number(c.diferencia || 0).toFixed(2)}</td>
+            <td class="p-1.5 text-center">${c.aprobadoCajaGeneral ? "Aprobado" : "Pendiente"}</td>
+            <td class="p-1.5 truncate max-w-[150px]">${c.observacionAdmin || "Sin novedad"}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+
+    const filasGastos = gastos.length
+      ? gastos.map(g => `
+          <tr>
+            <td class="p-1.5 font-mono text-[11px]">${g.fechaHora || "-"}</td>
+            <td class="p-1.5">${g.origen || "Caja Chica"}</td>
+            <td class="p-1.5 truncate max-w-[200px]">${g.concepto || "-"}</td>
+            <td class="p-1.5 text-right font-mono font-bold text-rose-600">-${Number(g.monto || 0).toFixed(2)}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="4" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+
+    const filasBancos = bancos.length
+      ? bancos.map(t => `
+          <tr>
+            <td class="p-1.5 font-mono text-[11px]">${t.fechaHora || "-"}</td>
+            <td class="p-1.5 font-semibold">${t.banco || "-"}</td>
+            <td class="p-1.5 font-mono text-[11px]">${t.comprobante || "-"}</td>
+            <td class="p-1.5 truncate max-w-[160px]">${t.concepto || "-"}</td>
+            <td class="p-1.5 text-right font-mono font-bold ${t.tipo === "ingreso" ? "text-emerald-600" : "text-rose-600"}">${t.tipo === "ingreso" ? "+" : "-"}${Number(t.monto || 0).toFixed(2)}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5" class="p-2.5 text-center text-gray-400">Sin reportes</td></tr>`;
+
+    elCont.innerHTML = `
+      <div class="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="p-2.5 rounded-lg bg-slate-50 border">
+            <span class="text-[10px] uppercase text-gray-500 font-bold block">Turnos</span>
+            <b class="text-sm font-mono">${cierres.length}</b>
+          </div>
+          <div class="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200">
+            <span class="text-[10px] uppercase text-emerald-800 font-bold block">Efectivo Cierres</span>
+            <b class="text-sm font-mono text-emerald-700">${totEntregado.toFixed(2)}</b>
+          </div>
+          <div class="p-2.5 rounded-lg bg-rose-50/60 border border-rose-200">
+            <span class="text-[10px] uppercase text-rose-800 font-bold block">Gastos / Salidas</span>
+            <b class="text-sm font-mono text-rose-700">-${totGastos.toFixed(2)}</b>
+          </div>
+          <div class="p-2.5 rounded-lg bg-blue-50/60 border border-blue-200">
+            <span class="text-[10px] uppercase text-blue-800 font-bold block">Total Operado</span>
+            <b class="text-sm font-mono text-blue-700">${totalOperado.toFixed(2)}</b>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 text-[11px] bg-gray-50 px-3 py-2 rounded-lg border">
+          <span>Banco de Loja: <b class="font-mono">${totLoja.toFixed(2)}</b></span>
+          <span>Banco Pichincha: <b class="font-mono">${totPich.toFixed(2)}</b></span>
+          <span>Diferencia Cierres: <b class="font-mono ${totDif < 0 ? "text-rose-600" : "text-emerald-700"}">${totDif >= 0 ? "+" : ""}${totDif.toFixed(2)}</b></span>
+        </div>
+
+        <div>
+          <div class="font-bold text-xs text-gray-700 mb-1.5">Cierres de Turno (${cierres.length})</div>
+          <div class="overflow-x-auto border rounded-lg">
+            <table class="w-full text-left text-[11px] whitespace-nowrap">
+              <thead class="bg-gray-100 text-gray-600 uppercase">
+                <tr>
+                  <th class="p-1.5">Fecha</th>
+                  <th class="p-1.5 text-right">Contado</th>
+                  <th class="p-1.5 text-right">Dif.</th>
+                  <th class="p-1.5 text-center">Estado</th>
+                  <th class="p-1.5">Observación</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y">${filasCierres}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="font-bold text-xs text-gray-700 mb-1.5">Gastos / Salidas Registradas (${gastos.length})</div>
+          <div class="overflow-x-auto border rounded-lg">
+            <table class="w-full text-left text-[11px] whitespace-nowrap">
+              <thead class="bg-gray-100 text-gray-600 uppercase">
+                <tr>
+                  <th class="p-1.5">Fecha</th>
+                  <th class="p-1.5">Origen</th>
+                  <th class="p-1.5">Concepto</th>
+                  <th class="p-1.5 text-right">Monto</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y">${filasGastos}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="font-bold text-xs text-gray-700 mb-1.5">Transferencias Bancarias (${bancos.length})</div>
+          <div class="overflow-x-auto border rounded-lg">
+            <table class="w-full text-left text-[11px] whitespace-nowrap">
+              <thead class="bg-gray-100 text-gray-600 uppercase">
+                <tr>
+                  <th class="p-1.5">Fecha</th>
+                  <th class="p-1.5">Banco</th>
+                  <th class="p-1.5">Ref.</th>
+                  <th class="p-1.5">Detalle</th>
+                  <th class="p-1.5 text-right">Monto</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y">${filasBancos}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.classList.remove("hidden");
+  };
+})();
+</script>
 </body>
 </html>
 
