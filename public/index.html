@@ -4733,6 +4733,69 @@
   renderCuentasProveedoresCxP();
 })();
 </script>
+<script>
+(function corregirCajerosActivosUnicos() {
+  function normNom(v) {
+    return String(v || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
+  function limpiarListaTurnos(arr) {
+    if (!Array.isArray(arr)) return [];
+    const porClave = new Map();
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const nom = String(item.nombre || '').trim();
+      const kNom = normNom(nom);
+      const kId = (item.id !== null && item.id !== undefined && String(item.id).trim() !== '') ? String(item.id).trim() : '';
+      const clave = kNom || kId;
+      if (!clave) continue;
+      if (!porClave.has(clave)) {
+        porClave.set(clave, { ...item, nombre: nom || 'Cajero' });
+      }
+    }
+    return Array.from(porClave.values());
+  }
+
+  if (typeof window.obtenerTurnosActivos === 'function' && !window.obtenerTurnosActivos._limpioUnico) {
+    const origObt = window.obtenerTurnosActivos;
+    window.obtenerTurnosActivos = function() {
+      origObt.apply(this, arguments);
+      if (typeof appData !== 'undefined' && appData) {
+        appData.turnosActivos = limpiarListaTurnos(appData.turnosActivos);
+        return appData.turnosActivos;
+      }
+      return [];
+    };
+    window.obtenerTurnosActivos._limpioUnico = true;
+  }
+
+  function actualizarTextoActivos() {
+    const el = document.getElementById('cajasChicasActivasCount');
+    if (!el || typeof appData === 'undefined' || !appData) return;
+    const limpios = limpiarListaTurnos(typeof window.obtenerTurnosActivos === 'function' ? window.obtenerTurnosActivos() : appData.turnosActivos);
+    appData.turnosActivos = limpios;
+    const nombres = limpios.map(t => t.nombre).filter(Boolean);
+    el.innerText = limpios.length ? `${limpios.length} activa(s) (${nombres.join(', ')})` : '0 cajeros activos';
+  }
+
+  if (typeof window.renderCaja === 'function' && !window.renderCaja._limpioUnico) {
+    const origRender = window.renderCaja;
+    window.renderCaja = function() {
+      const r = origRender.apply(this, arguments);
+      actualizarTextoActivos();
+      return r;
+    };
+    window.renderCaja._limpioUnico = true;
+  }
+
+  setTimeout(actualizarTextoActivos, 80);
+})();
+</script>
 </body>
 </html>
 
