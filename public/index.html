@@ -3154,20 +3154,22 @@
 
   function extraerMesItem(item) {
     if (!item) return window.__mesFiltroPOS;
+    const texto = String(item.fechaHora || item.fechaCierre || item.fechaArchivo || item.vence || item.fechaIngreso || "");
+    const mIso = texto.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+    if (mIso) return `${mIso[1]}-${mIso[2]}`;
+
+    const mLat = texto.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+    if (mLat) {
+      const mm = mLat[2].padStart(2, "0");
+      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+      return `${yyyy}-${mm}`;
+    }
+
     if (typeof item.id === "number" && item.id > 1000000000000) {
       const d = new Date(item.id);
       if (!isNaN(d.getTime())) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       }
-    }
-    const texto = String(item.fechaHora || item.fechaCierre || item.fechaArchivo || item.vence || item.fechaIngreso || "");
-    const mIso = texto.match(/(\d{4})-(\d{2})/);
-    if (mIso) return `${mIso[1]}-${mIso[2]}`;
-    const mLat = texto.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-    if (mLat) {
-      const mm = mLat[2].padStart(2, "0");
-      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
-      return `${yyyy}-${mm}`;
     }
     return window.__mesFiltroPOS;
   }
@@ -3185,15 +3187,15 @@
     }
   }
 
+  function limpiarBarrasViejas() {
+    document.querySelectorAll("[id^='barra-mes-busca-']").forEach(b => b.remove());
+  }
+
   function insertarBarraSobreTabla(tbodyId, barraId, placeholder, onCambio) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
     const tabla = tbody.closest("table");
     if (!tabla) return;
-
-    // Eliminar barras antiguas si existian arriba
-    document.querySelectorAll("[id^='barra-mes-busca-view-']").forEach(b => b.remove());
-
     if (document.getElementById(barraId)) return;
 
     const contenedorTabla = tabla.closest(".overflow-x-auto") || tabla.parentElement;
@@ -3232,16 +3234,19 @@
     });
 
     inpBusca.addEventListener("input", () => {
-      filtrarFilasEnVivo(tbodyId, inpBusca.value, null);
+      aplicarTodo();
     });
   }
 
-  function filtrarFilasEnVivo(tbodyId, textoQuery, listaOrigen) {
+  function filtrarFilasEnVivo(tbodyId, listaOrigen) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
+    const tabla = tbody.closest("table");
+    const numCols = tabla?.querySelectorAll("thead th").length || 6;
+
     const barra = document.querySelector(`input[data-busca-tabla='${tbodyId}']`)?.closest("[id^='barra-']");
     const inpBusca = barra?.querySelector("input[data-busca-tabla]");
-    const q = normalizar(textoQuery !== null && textoQuery !== undefined ? textoQuery : (inpBusca?.value || ""));
+    const q = normalizar(inpBusca?.value || "");
     const mesObj = window.__mesFiltroPOS;
     const verTodo = Boolean(window.__verTodoMesPOS);
 
@@ -3250,11 +3255,12 @@
       btnTodo.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold ${verTodo ? "bg-blue-600 text-white" : "bg-white border text-gray-700"}`;
     }
 
-    const filas = Array.from(tbody.querySelectorAll("tr"));
+    tbody.querySelectorAll("tr[data-fila-sin-reportes='1']").forEach(r => r.remove());
+
+    const filas = Array.from(tbody.querySelectorAll("tr")).filter(r => !(r.children.length === 1 && r.querySelector("td[colspan]")));
     let visibles = 0;
 
     filas.forEach((tr, idx) => {
-      if (tr.children.length === 1 && tr.querySelector("td[colspan]")) return;
       const item = Array.isArray(listaOrigen) ? listaOrigen[idx] : null;
       const mesItem = item ? extraerMesItem(item) : mesObj;
       const okMes = verTodo || !mesObj || mesItem === mesObj;
@@ -3264,36 +3270,51 @@
       if (mostrar) visibles++;
     });
 
+    if (visibles === 0) {
+      const trEmpty = document.createElement("tr");
+      trEmpty.setAttribute("data-fila-sin-reportes", "1");
+      trEmpty.innerHTML = `<td colspan="${numCols}" class="p-4 text-center text-gray-400 font-medium">Sin reportes</td>`;
+      tbody.appendChild(trEmpty);
+    }
+
     if (tbodyId === "movimientosTableBody") {
       const cnt = document.getElementById("totalTransaccionesCount");
       if (cnt) cnt.innerText = String(visibles);
     }
+    if (tbodyId === "adminAuditoriasTableBody") {
+      const cntAud = document.getElementById("totalCierresAuditCount");
+      if (cntAud) cntAud.innerText = String(visibles);
+    }
   }
 
   function aplicarTodo() {
+    limpiarBarrasViejas();
     sincronizarMeses();
     const data = window.appData || {};
+    const movsCajaGen = Array.isArray(data.movimientosGenerales)
+      ? data.movimientosGenerales.filter(m => m.origen === "Caja General")
+      : [];
 
-    insertarBarraSobreTabla("movimientosTableBody", "barra-tabla-movimientos", "Buscar proveedor, gasto o concepto...", aplicarTodo);
-    insertarBarraSobreTabla("tablaTransferenciasBancoBody", "barra-tabla-bancos", "Buscar banco, comprobante o detalle...", aplicarTodo);
-    insertarBarraSobreTabla("tablaHistorialContingenciaBody", "barra-tabla-contingencia", "Buscar ticket, usuario o producto...", aplicarTodo);
-    insertarBarraSobreTabla("adminAuditoriasTableBody", "barra-tabla-auditorias", "Buscar cierre o cajero...", aplicarTodo);
+    insertarBarraSobreTabla("adminAuditoriasTableBody", "barra-tabla-auditorias", "Buscar cierre, cajero o motivo...", aplicarTodo);
     insertarBarraSobreTabla("adminCajaGenMovimientosBody", "barra-tabla-cajagen", "Buscar entrada, salida o motivo...", aplicarTodo);
     insertarBarraSobreTabla("cajeroCierresTableBody", "barra-tabla-cierrescajero", "Buscar fecha u observación...", aplicarTodo);
+    insertarBarraSobreTabla("tablaHistorialContingenciaBody", "barra-tabla-contingencia", "Buscar ticket, usuario o producto...", aplicarTodo);
+    insertarBarraSobreTabla("tablaTransferenciasBancoBody", "barra-tabla-bancos", "Buscar banco, comprobante o detalle...", aplicarTodo);
+    insertarBarraSobreTabla("movimientosTableBody", "barra-tabla-movimientos", "Buscar proveedor, gasto o concepto...", aplicarTodo);
     insertarBarraSobreTabla("nominaTableBody", "barra-tabla-nomina", "Buscar empleado...", aplicarTodo);
     insertarBarraSobreTabla("personalTableBody", "barra-tabla-personal", "Buscar usuario o rol...", aplicarTodo);
 
-    filtrarFilasEnVivo("movimientosTableBody", null, data.movimientosGenerales);
-    filtrarFilasEnVivo("tablaTransferenciasBancoBody", null, data.transferenciasBancos);
-    filtrarFilasEnVivo("tablaHistorialContingenciaBody", null, data.ventasContingencia);
-    filtrarFilasEnVivo("adminAuditoriasTableBody", null, data.historialCierres);
-    filtrarFilasEnVivo("adminCajaGenMovimientosBody", null, data.movimientosGenerales);
-    filtrarFilasEnVivo("cajeroCierresTableBody", null, data.historialCierres);
-    filtrarFilasEnVivo("nominaTableBody", null, data.usuarios);
-    filtrarFilasEnVivo("personalTableBody", null, data.usuarios);
+    filtrarFilasEnVivo("adminAuditoriasTableBody", data.historialCierres);
+    filtrarFilasEnVivo("adminCajaGenMovimientosBody", movsCajaGen);
+    filtrarFilasEnVivo("cajeroCierresTableBody", data.historialCierres);
+    filtrarFilasEnVivo("tablaHistorialContingenciaBody", data.ventasContingencia);
+    filtrarFilasEnVivo("tablaTransferenciasBancoBody", data.transferenciasBancos);
+    filtrarFilasEnVivo("movimientosTableBody", data.movimientosGenerales);
+    filtrarFilasEnVivo("nominaTableBody", data.usuarios);
+    filtrarFilasEnVivo("personalTableBody", data.usuarios);
   }
 
-  ["renderCaja", "renderContingencia", "renderBancos", "renderMovimientos", "renderNomina", "renderCxP", "renderPersonal", "renderCierreMes", "renderAll"].forEach(fnName => {
+  ["renderCaja", "renderMovimientosCajaGeneralAdmin", "renderContingencia", "renderBancos", "renderMovimientos", "renderNomina", "renderCxP", "renderPersonal", "renderCierreMes", "renderAll"].forEach(fnName => {
     if (typeof window[fnName] === "function" && !window[fnName]._fixTablaWrapped) {
       const orig = window[fnName];
       const wrapped = function() {
