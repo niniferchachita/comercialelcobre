@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -3137,6 +3137,164 @@
       document.getElementById('loginScreen')?.classList.add('hidden');
     }
   };
+})();
+</script>
+<script>
+(function filtroMensualYBuscadoresPOSV2() {
+  function obtenerMesActual() {
+    const inpMes = document.getElementById("cierreMesPeriodoInput");
+    if (inpMes && inpMes.value) return inpMes.value;
+    const selGlobal = document.getElementById("filtroMesGlobalPOS");
+    if (selGlobal && selGlobal.value) return selGlobal.value;
+    return new Date().toISOString().slice(0, 7);
+  }
+
+  function extraerMesItem(item) {
+    if (!item) return obtenerMesActual();
+    if (typeof item.id === "number" && item.id > 1000000000000) {
+      const d = new Date(item.id);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    const texto = String(item.fechaHora || item.fechaCierre || item.fechaArchivo || item.vence || item.fechaIngreso || "");
+    const mIso = texto.match(/(\d{4})-(\d{2})/);
+    if (mIso) return `${mIso[1]}-${mIso[2]}`;
+    const mLat = texto.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if (mLat) {
+      const mm = mLat[2].padStart(2, "0");
+      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+      return `${yyyy}-${mm}`;
+    }
+    return obtenerMesActual();
+  }
+
+  function sincronizarMesEnControles(nuevoMes) {
+    if (!nuevoMes) return;
+    const inpMes = document.getElementById("cierreMesPeriodoInput");
+    if (inpMes && inpMes.value !== nuevoMes) inpMes.value = nuevoMes;
+    const selGlobal = document.getElementById("filtroMesGlobalPOS");
+    if (selGlobal && selGlobal.value !== nuevoMes) selGlobal.value = nuevoMes;
+    document.querySelectorAll("input[data-mes-seccion='1']").forEach(el => {
+      if (el.value !== nuevoMes) el.value = nuevoMes;
+    });
+  }
+
+  function crearBarraMesYBuscador(seccionId, idBuscador, placeholderBuscador, onCambio) {
+    const sec = document.getElementById(seccionId);
+    if (!sec) return;
+    const barraId = `barra-mes-busca-${seccionId}`;
+    if (document.getElementById(barraId)) return;
+
+    const mesDefecto = obtenerMesActual();
+    const barra = document.createElement("div");
+    barra.id = barraId;
+    barra.className = "bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex flex-wrap items-center justify-between gap-3 no-print";
+    barra.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-gray-700"><i class="fa-solid fa-calendar-days text-blue-600 mr-1"></i>Mes a revisar:</span>
+        <input type="month" data-mes-seccion="1" value="${mesDefecto}" class="border rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold bg-blue-50 text-blue-900">
+        <button type="button" data-ver-todos-mes="1" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700">Ver todo</button>
+      </div>
+      <div class="flex items-center gap-2 flex-1 sm:flex-initial min-w-[210px]">
+        <input type="search" id="${idBuscador}" placeholder="${placeholderBuscador}" class="w-full sm:w-64 border rounded-lg px-3 py-1.5 text-xs">
+      </div>
+    `;
+
+    const primerBloque = sec.firstElementChild;
+    if (primerBloque && primerBloque.nextSibling) {
+      sec.insertBefore(barra, primerBloque.nextSibling);
+    } else {
+      sec.prepend(barra);
+    }
+
+    const inpMesLocal = barra.querySelector("input[data-mes-seccion='1']");
+    const btnVerTodo = barra.querySelector("button[data-ver-todos-mes='1']");
+    const inpBusca = document.getElementById(idBuscador);
+
+    inpMesLocal.addEventListener("change", () => {
+      window.__verTodoMesPOS = false;
+      sincronizarMesEnControles(inpMesLocal.value);
+      if (typeof onCambio === "function") onCambio();
+    });
+
+    btnVerTodo.addEventListener("click", () => {
+      window.__verTodoMesPOS = !window.__verTodoMesPOS;
+      btnVerTodo.classList.toggle("bg-blue-600", window.__verTodoMesPOS);
+      btnVerTodo.classList.toggle("text-white", window.__verTodoMesPOS);
+      if (typeof onCambio === "function") onCambio();
+    });
+
+    inpBusca.addEventListener("input", () => {
+      if (typeof onCambio === "function") onCambio();
+    });
+  }
+
+  function filtrarPorTexto(filaEl, textoQuery) {
+    const q = String(textoQuery || "").trim().toLowerCase();
+    if (!q) return true;
+    return String(filaEl.textContent || "").toLowerCase().includes(q);
+  }
+
+  function aplicarFiltroTabla(tbodyId, mesObjetivo, verTodo, queryTexto, listaOrigen) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const filas = Array.from(tbody.querySelectorAll("tr"));
+    filas.forEach((tr, idx) => {
+      if (tr.children.length === 1 && tr.querySelector("td[colspan]")) return;
+      const item = Array.isArray(listaOrigen) ? listaOrigen[idx] : null;
+      const mesItem = item ? extraerMesItem(item) : mesObjetivo;
+      const okMes = verTodo || !mesObjetivo || mesItem === mesObjetivo;
+      const okTexto = filtrarPorTexto(tr, queryTexto);
+      tr.style.display = (okMes && okTexto) ? "" : "none";
+    });
+  }
+
+  function refrescarFiltrosActivos() {
+    const mes = obtenerMesActual();
+    const verTodo = Boolean(window.__verTodoMesPOS);
+    const data = window.appData || {};
+
+    aplicarFiltroTabla("adminAuditoriasTableBody", mes, verTodo, document.getElementById("busca-caja")?.value, data.historialCierres);
+    aplicarFiltroTabla("cajeroCierresTableBody", mes, verTodo, document.getElementById("busca-caja")?.value, data.historialCierres);
+    aplicarFiltroTabla("adminCajaGenMovimientosBody", mes, verTodo, document.getElementById("busca-caja")?.value, data.movimientosGenerales);
+    aplicarFiltroTabla("tablaHistorialContingenciaBody", mes, verTodo, document.getElementById("busca-contingencia")?.value, data.ventasContingencia);
+    aplicarFiltroTabla("tablaTransferenciasBancoBody", mes, verTodo, document.getElementById("busca-bancos")?.value, data.transferenciasBancos);
+    aplicarFiltroTabla("movimientosTableBody", mes, verTodo, document.getElementById("busca-movimientos")?.value, data.movimientosGenerales);
+    aplicarFiltroTabla("nominaTableBody", mes, verTodo, document.getElementById("busca-nomina")?.value, data.usuarios);
+    aplicarFiltroTabla("cxpTableBody", mes, verTodo, document.getElementById("buscadorCxPInput")?.value, data.cxp);
+    aplicarFiltroTabla("personalTableBody", mes, verTodo, document.getElementById("busca-personal")?.value, data.usuarios);
+  }
+
+  function inicializarBarras() {
+    crearBarraMesYBuscador("view-caja", "busca-caja", "Buscar cierre, cajero o motivo...", refrescarFiltrosActivos);
+    crearBarraMesYBuscador("view-contingencia", "busca-contingencia", "Buscar ticket, usuario o producto...", refrescarFiltrosActivos);
+    crearBarraMesYBuscador("view-bancos", "busca-bancos", "Buscar banco, comprobante o detalle...", refrescarFiltrosActivos);
+    crearBarraMesYBuscador("view-movimientos", "busca-movimientos", "Buscar proveedor, gasto o concepto...", refrescarFiltrosActivos);
+    crearBarraMesYBuscador("view-nomina", "busca-nomina", "Buscar empleado...", refrescarFiltrosActivos);
+    crearBarraMesYBuscador("view-personal", "busca-personal", "Buscar usuario o rol...", refrescarFiltrosActivos);
+    sincronizarMesEnControles(obtenerMesActual());
+    refrescarFiltrosActivos();
+  }
+
+  ["renderCaja", "renderContingencia", "renderBancos", "renderMovimientos", "renderNomina", "renderCxP", "renderPersonal", "renderCierreMes", "renderAll"].forEach(fnName => {
+    if (typeof window[fnName] === "function" && !window[fnName]._mesBuscaWrapped) {
+      const orig = window[fnName];
+      const wrapped = function() {
+        const res = orig.apply(this, arguments);
+        inicializarBarras();
+        return res;
+      };
+      wrapped._mesBuscaWrapped = true;
+      window[fnName] = wrapped;
+    }
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", inicializarBarras);
+  } else {
+    inicializarBarras();
+  }
 })();
 </script>
 </body>
