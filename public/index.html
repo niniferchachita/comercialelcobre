@@ -4664,13 +4664,13 @@
         if (!existeOpt) {
           const opt = document.createElement('option');
           opt.value = c.banco;
-          opt.text = ${c.banco} ();
+          opt.text = c.banco + ' (' + c.numero + ')';
           selMedio.appendChild(opt);
         }
         selMedio.value = c.banco;
       }
     }
-    alert(Cuenta seleccionada:  -  (). Abre "Abonar" en la factura para usarla.);
+    alert('Cuenta seleccionada: ' + c.banco + ' - ' + c.numero + ' (' + (c.titular || 'Sin titular') + '). Abre "Abonar" en la factura para usarla.');
   };
 
   window.renderCuentasPagoBancarias = function() {
@@ -4680,20 +4680,20 @@
     if (badge) badge.innerText = String(lista.length);
     if (!tbody) return;
 
-    tbody.innerHTML = lista.map(c => 
+    tbody.innerHTML = lista.map(c => `
       <tr>
-        <td class="p-2 font-bold text-gray-800"></td>
-        <td class="p-2"></td>
-        <td class="p-2 font-mono font-semibold text-blue-700"></td>
-        <td class="p-2"></td>
-        <td class="p-2 font-mono text-[11px]"></td>
+        <td class="p-2 font-bold text-gray-800">${c.banco || '-'}</td>
+        <td class="p-2">${c.tipo || 'Ahorros'}</td>
+        <td class="p-2 font-mono font-semibold text-blue-700">${c.numero || '-'}</td>
+        <td class="p-2">${c.titular || '-'}</td>
+        <td class="p-2 font-mono text-[11px]">${c.identificacion || '-'}</td>
         <td class="p-2 text-center space-x-1.5">
-          <button type="button" onclick="usarCuentaPagoEnAbono('')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Usar</button>
-          <button type="button" onclick="editarCuentaPagoBancaria('')" class="text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
-          <button type="button" onclick="eliminarCuentaPagoBancaria('')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" onclick="usarCuentaPagoEnAbono('${c.id}')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Usar</button>
+          <button type="button" onclick="editarCuentaPagoBancaria('${c.id}')" class="text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button type="button" onclick="eliminarCuentaPagoBancaria('${c.id}')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>
         </td>
       </tr>
-    ).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin cuentas bancarias registradas.</td></tr>';
+    `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin cuentas bancarias registradas.</td></tr>';
   };
 
   renderCuentasPagoBancarias();
