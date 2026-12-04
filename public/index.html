@@ -4796,6 +4796,112 @@
   setTimeout(actualizarTextoActivos, 80);
 })();
 </script>
+<script>
+(function fusionarDatosYEvitarDuplicadosPOS() {
+  if (typeof appData !== 'object' || !appData) return;
+
+  function leer(k) {
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }
+    catch (e) { return null; }
+  }
+
+  function unir(a, b) {
+    const m = new Map();
+    [a, b].forEach(arr => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((it, i) => {
+        if (!it) return;
+        const id = it.id != null ? String(it.id) : `idx_${i}_${JSON.stringify(it).slice(0, 35)}`;
+        if (!m.has(id)) m.set(id, it);
+      });
+    });
+    return Array.from(m.values());
+  }
+
+  const pares = [
+    ['movimientosCajaChica', 'pos_mov_chica', 'pos_cf_mov_chica'],
+    ['movimientosGenerales', 'pos_mov_gen', 'pos_cf_mov_gen'],
+    ['transferenciasBancos', 'pos_trans_bancos', 'pos_cf_trans_bancos'],
+    ['inventarioProductos', 'pos_mini_inv', 'pos_cf_mini_inv'],
+    ['ventasContingencia', 'pos_ventas_cont', 'pos_cf_ventas_cont'],
+    ['historialCierres', 'pos_cierres', 'pos_cf_cierres'],
+    ['cierresMensuales', 'pos_cierres_mes', 'pos_cf_cierres_mes'],
+    ['cierresMensualesEmpleados', 'pos_cierres_mes_emp', 'pos_cf_cierres_mes_emp'],
+    ['cxp', 'pos_cxp', 'pos_cf_cxp'],
+    ['usuarios', 'pos_users_v2', 'pos_cf_users'],
+    ['cuentasProveedoresCxP', 'pos_cuentas_proveedores_cxp', 'pos_cf_cuentas_proveedores_cxp']
+  ];
+
+  pares.forEach(([prop, k1, k2]) => {
+    const comb = unir(unir(appData[prop], leer(k1)), leer(k2));
+    if (comb.length) {
+      appData[prop] = comb;
+      try {
+        localStorage.setItem(k1, JSON.stringify(comb));
+        localStorage.setItem(k2, JSON.stringify(comb));
+      } catch (e) {}
+    }
+  });
+
+  const s1 = parseFloat(localStorage.getItem('pos_caja_gen'));
+  const s2 = parseFloat(localStorage.getItem('pos_cf_caja_gen'));
+  const sCur = parseFloat(appData.saldoCajaGeneral || 0);
+  const mejor = sCur !== 0 ? sCur : (!isNaN(s1) && s1 !== 0 ? s1 : (!isNaN(s2) ? s2 : 0));
+  appData.saldoCajaGeneral = mejor;
+  try {
+    localStorage.setItem('pos_caja_gen', Number(mejor).toFixed(2));
+    localStorage.setItem('pos_cf_caja_gen', Number(mejor).toFixed(2));
+  } catch (e) {}
+
+  function normNom(v) {
+    return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  }
+
+  function limpiarActivos(arr) {
+    if (!Array.isArray(arr)) return [];
+    const map = new Map();
+    arr.forEach(t => {
+      if (!t || typeof t !== 'object') return;
+      const nom = String(t.nombre || '').trim();
+      const k = normNom(nom) || (t.id != null ? String(t.id).trim() : '');
+      if (k && !map.has(k)) map.set(k, { ...t, nombre: nom || 'Cajero' });
+    });
+    return Array.from(map.values());
+  }
+
+  if (typeof window.obtenerTurnosActivos === 'function' && !window.obtenerTurnosActivos._limpioV2) {
+    const origObt = window.obtenerTurnosActivos;
+    window.obtenerTurnosActivos = function() {
+      origObt.apply(this, arguments);
+      appData.turnosActivos = limpiarActivos(appData.turnosActivos);
+      return appData.turnosActivos;
+    };
+    window.obtenerTurnosActivos._limpioV2 = true;
+  }
+
+  function pintarActivosSinRepetir() {
+    const el = document.getElementById('cajasChicasActivasCount');
+    if (!el) return;
+    const unicos = limpiarActivos(typeof window.obtenerTurnosActivos === 'function' ? window.obtenerTurnosActivos() : appData.turnosActivos);
+    appData.turnosActivos = unicos;
+    const nombres = unicos.map(t => t.nombre).filter(Boolean);
+    el.innerText = unicos.length ? `${unicos.length} activa(s) (${nombres.join(', ')})` : '0 cajeros activos';
+  }
+
+  if (typeof window.renderCaja === 'function' && !window.renderCaja._limpioV2) {
+    const origRC = window.renderCaja;
+    window.renderCaja = function() {
+      const r = origRC.apply(this, arguments);
+      pintarActivosSinRepetir();
+      return r;
+    };
+    window.renderCaja._limpioV2 = true;
+  }
+
+  if (typeof renderAll === 'function') setTimeout(renderAll, 60);
+  setTimeout(pintarActivosSinRepetir, 90);
+})();
+</script>
 </body>
 </html>
 
