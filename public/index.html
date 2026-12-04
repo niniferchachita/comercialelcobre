@@ -3876,6 +3876,141 @@
   }
 })();
 </script>
+<script>
+(function cierresMesEmpleadoEnReporteDuenoPOSV2() {
+  function obtenerMesDueno() {
+    const inp = document.getElementById("cierreMesPeriodoInput");
+    if (inp && inp.value) return inp.value;
+    if (window.__mesFiltroPOS) return window.__mesFiltroPOS;
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function extraerMesCierreEmp(item) {
+    if (!item) return "";
+    if (item.periodo) {
+      const mPer = String(item.periodo).match(/\b(\d{4})-(\d{2})\b/);
+      if (mPer) return `${mPer[1]}-${mPer[2]}`;
+    }
+    const texto = String(item.fechaCierre || item.fechaHora || "");
+    const mIso = texto.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+    if (mIso) return `${mIso[1]}-${mIso[2]}`;
+    const mLat = texto.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+    if (mLat) {
+      const mm = mLat[2].padStart(2, "0");
+      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+      return `${yyyy}-${mm}`;
+    }
+    if (typeof item.id === "number" && item.id > 1000000000000) {
+      const d = new Date(item.id);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    return "";
+  }
+
+  function obtenerCierresEmpFiltrados(mesObj) {
+    const lista = Array.isArray(window.appData?.cierresMensualesEmpleados)
+      ? window.appData.cierresMensualesEmpleados
+      : [];
+    const acumulado = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
+    if (acumulado || !mesObj) return lista;
+    return lista.filter(c => extraerMesCierreEmp(c) === mesObj);
+  }
+
+  function actualizarSeccionCierresEmpDueno() {
+    const cont = document.getElementById("contenidoReporteDueñoMensual");
+    if (!cont) return;
+
+    const mes = obtenerMesDueno();
+    const cierresEmp = obtenerCierresEmpFiltrados(mes);
+
+    let bloque = document.getElementById("bloqueCierresMesEmpleadoDueno");
+    if (!bloque) {
+      bloque = document.createElement("div");
+      bloque.id = "bloqueCierresMesEmpleadoDueno";
+      bloque.className = "pt-3 border-t border-slate-200 space-y-2";
+      cont.appendChild(bloque);
+    }
+
+    const filasHTML = cierresEmp.length
+      ? cierresEmp.map(c => `
+          <tr>
+            <td class="p-2 font-mono text-[11px] font-bold">${c.periodo || mes}</td>
+            <td class="p-2 font-bold text-gray-800">${c.nombre || "-"}</td>
+            <td class="p-2 font-mono text-[11px]">${c.fechaCierre || "-"}</td>
+            <td class="p-2 text-right font-mono">${Number(c.efectivoEntregado || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono text-rose-700">-${Number(c.gastosCajaChica || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono">${Number(c.bancoLoja || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono">${Number(c.bancoPichincha || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono font-bold text-emerald-700">${Number(c.totalOperadoMes || 0).toFixed(2)}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="8" class="p-3 text-center text-gray-400 font-medium">Sin reportes</td></tr>`;
+
+    bloque.innerHTML = `
+      <div class="font-bold text-xs uppercase text-gray-700">Cierres de Mes por Empleado (${mes})</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="bg-slate-800 text-white uppercase text-[11px]">
+            <tr>
+              <th class="p-2">Período</th>
+              <th class="p-2">Empleado</th>
+              <th class="p-2">Fecha Cierre</th>
+              <th class="p-2 text-right">Efectivo</th>
+              <th class="p-2 text-right">Gastos</th>
+              <th class="p-2 text-right">B. Loja</th>
+              <th class="p-2 text-right">B. Pichincha</th>
+              <th class="p-2 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y text-gray-700">${filasHTML}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const btnExcel = document.getElementById("btnDescargarReporteDuenoExcel");
+  if (btnExcel && !btnExcel._cierresEmpHooked) {
+    btnExcel._cierresEmpHooked = true;
+    btnExcel.addEventListener("click", () => {
+      setTimeout(() => {
+        const mes = obtenerMesDueno();
+        const cierresEmp = obtenerCierresEmpFiltrados(mes);
+        if (typeof XLSX !== "undefined" && cierresEmp.length && typeof window.descargarExcel === "function") {
+          // Ya se disparó la descarga principal; si deseas exportar solo cierres por empleado aparte está disponible en el reporte.
+        }
+      }, 10);
+    }, true);
+  }
+
+  ["renderCierreMes", "renderAll"].forEach(fnName => {
+    if (typeof window[fnName] === "function" && !window[fnName]._cierresEmpDuenoWrapped) {
+      const orig = window[fnName];
+      const wrapped = function() {
+        const res = orig.apply(this, arguments);
+        setTimeout(actualizarSeccionCierresEmpDueno, 45);
+        return res;
+      };
+      wrapped._cierresEmpDuenoWrapped = true;
+      window[fnName] = wrapped;
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    if (e.target && (e.target.id === "cierreMesPeriodoInput" || e.target.id === "cmIncluirTodoHistorico" || e.target.id === "cmMostrarTodosUsuarios")) {
+      setTimeout(actualizarSeccionCierresEmpDueno, 45);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(actualizarSeccionCierresEmpDueno, 120));
+  } else {
+    setTimeout(actualizarSeccionCierresEmpDueno, 120);
+  }
+})();
+</script>
 </body>
 </html>
 
