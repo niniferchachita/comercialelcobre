@@ -3567,6 +3567,315 @@
   }
 })();
 </script>
+<script>
+(function reporteDuenoYCierreMensualPOSV2() {
+  function obtenerMesSeleccionado() {
+    const inp = document.getElementById("cierreMesPeriodoInput");
+    if (inp && inp.value) return inp.value;
+    if (window.__mesFiltroPOS) return window.__mesFiltroPOS;
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function extraerMesDeRegistro(item) {
+    if (!item) return "";
+    const campos = [
+      item.fechaHora,
+      item.fechaCierre,
+      item.fechaArchivo,
+      item.vence,
+      item.fechaIngreso,
+      item.periodo
+    ];
+    for (const val of campos) {
+      const txt = String(val || "");
+      const mIso = txt.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+      if (mIso) return `${mIso[1]}-${mIso[2]}`;
+      const mLat = txt.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+      if (mLat) {
+        const mm = mLat[2].padStart(2, "0");
+        const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+        return `${yyyy}-${mm}`;
+      }
+    }
+    if (typeof item.id === "number" && item.id > 1000000000000) {
+      const d = new Date(item.id);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    return "";
+  }
+
+  function esDelMesEstricto(item, mesObj) {
+    const acumulado = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
+    if (acumulado || !mesObj) return true;
+    const mesItem = extraerMesDeRegistro(item);
+    return mesItem === mesObj;
+  }
+
+  function calcularCierreEstrictoDelMes(mesObj) {
+    const data = window.appData || {};
+    const cierresMes = (data.historialCierres || []).filter(c => esDelMesEstricto(c, mesObj));
+    const movsMes = (data.movimientosGenerales || []).filter(m => esDelMesEstricto(m, mesObj));
+    const bancsMes = (data.transferenciasBancos || []).filter(t => esDelMesEstricto(t, mesObj));
+    const cxpMes = (data.cxp || []).filter(f => Number(f.saldo || 0) > 0 && esDelMesEstricto(f, mesObj));
+
+    const ingCierres = cierresMes
+      .filter(c => c.aprobadoCajaGeneral)
+      .reduce((acc, c) => acc + (Number(c.montoSumadoCajaGeneral ?? c.montoContado) || 0), 0);
+
+    const ingEfectivo = movsMes
+      .filter(m => m.tipo === "ingreso" && m.origen !== "Caja Chica" && !String(m.concepto || "").startsWith("Entrega turno aprobada"))
+      .reduce((acc, m) => acc + (Number(m.monto) || 0), 0);
+
+    const ingLoja = bancsMes
+      .filter(t => t.banco === "Banco de Loja" && t.tipo === "ingreso")
+      .reduce((acc, t) => acc + (Number(t.monto) || 0), 0);
+
+    const ingPich = bancsMes
+      .filter(t => t.banco === "Banco Pichincha" && t.tipo === "ingreso")
+      .reduce((acc, t) => acc + (Number(t.monto) || 0), 0);
+
+    const egLoja = bancsMes
+      .filter(t => t.banco === "Banco de Loja" && t.tipo === "egreso")
+      .reduce((acc, t) => acc + (Number(t.monto) || 0), 0);
+
+    const egPich = bancsMes
+      .filter(t => t.banco === "Banco Pichincha" && t.tipo === "egreso")
+      .reduce((acc, t) => acc + (Number(t.monto) || 0), 0);
+
+    const egProveedores = movsMes
+      .filter(m => m.tipo === "egreso" && m.categoria === "egreso_proveedor")
+      .reduce((acc, m) => acc + (Number(m.monto) || 0), 0);
+
+    const egGastos = movsMes
+      .filter(m => m.tipo === "egreso" && m.categoria !== "egreso_proveedor" && m.categoria !== "egreso_sueldo" && m.categoria !== "egreso_anticipo")
+      .reduce((acc, m) => acc + (Number(m.monto) || 0), 0);
+
+    const egNomina = movsMes
+      .filter(m => m.tipo === "egreso" && (m.categoria === "egreso_sueldo" || m.categoria === "egreso_anticipo"))
+      .reduce((acc, m) => acc + (Number(m.monto) || 0), 0);
+
+    const totalIngresos = Number((ingCierres + ingEfectivo + ingLoja + ingPich).toFixed(2));
+    const totalEgresos = Number((egLoja + egPich + egProveedores + egGastos + egNomina).toFixed(2));
+    const utilidadMes = Number((totalIngresos - totalEgresos).toFixed(2));
+    const deudaMes = Number(cxpMes.reduce((acc, f) => acc + (Number(f.saldo) || 0), 0).toFixed(2));
+
+    const porEmpleado = (data.usuarios || []).map(u => {
+      const cEmp = cierresMes.filter(c => String(c.cajeroId) === String(u.id) || c.cajeroNombre === u.nombre);
+      const mEmp = movsMes.filter(m => String(m.usuarioId) === String(u.id) || m.usuario === u.nombre);
+      const bEmp = bancsMes.filter(t => String(t.usuarioId) === String(u.id) || t.usuario === u.nombre);
+
+      const entregado = cEmp.reduce((a, c) => a + (Number(c.montoContado) || 0), 0);
+      const salidas = mEmp.filter(m => m.tipo === "egreso").reduce((a, m) => a + (Number(m.monto) || 0), 0);
+      const entradas = mEmp.filter(m => m.tipo === "ingreso").reduce((a, m) => a + (Number(m.monto) || 0), 0);
+      const bancosNeto = bEmp.reduce((a, t) => a + ((t.tipo === "ingreso" ? 1 : -1) * (Number(t.monto) || 0)), 0);
+
+      return {
+        nombre: u.nombre,
+        rol: u.rol,
+        turnos: cEmp.length,
+        entregado: Number(entregado.toFixed(2)),
+        entradas: Number(entradas.toFixed(2)),
+        salidas: Number(salidas.toFixed(2)),
+        bancosNeto: Number(bancosNeto.toFixed(2)),
+        total: Number((entregado + entradas - salidas + bancosNeto).toFixed(2))
+      };
+    });
+
+    return {
+      mes: mesObj,
+      ingCierres: Number(ingCierres.toFixed(2)),
+      ingEfectivo: Number(ingEfectivo.toFixed(2)),
+      ingLoja: Number(ingLoja.toFixed(2)),
+      ingPich: Number(ingPich.toFixed(2)),
+      egLoja: Number(egLoja.toFixed(2)),
+      egPich: Number(egPich.toFixed(2)),
+      egProveedores: Number(egProveedores.toFixed(2)),
+      egGastos: Number(egGastos.toFixed(2)),
+      egNomina: Number(egNomina.toFixed(2)),
+      totalIngresos,
+      totalEgresos,
+      utilidadMes,
+      deudaMes,
+      porEmpleado
+    };
+  }
+
+  function asegurarTarjetaReporteDueno() {
+    const sec = document.getElementById("view-cierremes");
+    if (!sec) return null;
+
+    let tarjeta = document.getElementById("panelReporteDueñoMensual");
+    if (!tarjeta) {
+      tarjeta = document.createElement("div");
+      tarjeta.id = "panelReporteDueñoMensual";
+      tarjeta.className = "bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4";
+      tarjeta.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+          <div>
+            <h3 class="font-bold text-base text-gray-800"><i class="fa-solid fa-file-lines text-blue-600 mr-2"></i>Reporte Mensual para el Dueño</h3>
+            <p class="text-xs text-gray-500">Resumen claro del mes seleccionado: ingresos, salidas, resultado del mes y detalle por usuario.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button type="button" id="btnDescargarReporteDuenoExcel" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">
+              <i class="fa-solid fa-file-excel mr-1"></i> Descargar Excel Dueño
+            </button>
+            <button type="button" id="btnImprimirReporteDueno" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white hover:bg-slate-900">
+              <i class="fa-solid fa-print mr-1"></i> Imprimir Reporte
+            </button>
+          </div>
+        </div>
+        <div id="contenidoReporteDueñoMensual" class="space-y-4 text-xs"></div>
+      `;
+
+      const areaImp = document.getElementById("areaImpresionCierreMes");
+      if (areaImp && areaImp.parentElement) {
+        areaImp.parentElement.insertBefore(tarjeta, areaImp);
+      } else {
+        sec.appendChild(tarjeta);
+      }
+
+      document.getElementById("btnImprimirReporteDueno")?.addEventListener("click", () => {
+        window.print();
+      });
+
+      document.getElementById("btnDescargarReporteDuenoExcel")?.addEventListener("click", () => {
+        const mes = obtenerMesSeleccionado();
+        const r = calcularCierreEstrictoDelMes(mes);
+        if (typeof window.descargarExcel !== "function") return;
+        window.descargarExcel(`Reporte_Dueno_${mes}.xlsx`, {
+          "Resumen del Mes": [
+            { "Mes": r.mes, "Total Ingresos ($)": r.totalIngresos, "Total Salidas ($)": r.totalEgresos, "Resultado del Mes ($)": r.utilidadMes, "Cuentas por Pagar del Mes ($)": r.deudaMes },
+            { "Mes": "Detalle Ingresos", "Cierres Aprobados ($)": r.ingCierres, "Efectivo General ($)": r.ingEfectivo, "Banco de Loja ($)": r.ingLoja, "Banco Pichincha ($)": r.ingPich },
+            { "Mes": "Detalle Salidas", "Proveedores ($)": r.egProveedores, "Gastos ($)": r.egGastos, "Nómina ($)": r.egNomina, "Bancos Enviadas ($)": Number((r.egLoja + r.egPich).toFixed(2)) }
+          ],
+          "Por Usuario": r.porEmpleado.map(e => ({
+            "Mes": r.mes,
+            "Usuario": e.nombre,
+            "Rol": e.rol,
+            "Turnos": e.turnos,
+            "Efectivo Entregado ($)": e.entregado,
+            "Entradas ($)": e.entradas,
+            "Salidas ($)": e.salidas,
+            "Bancos Neto ($)": e.bancosNeto,
+            "Total ($)": e.total
+          }))
+        });
+      });
+    }
+    return tarjeta;
+  }
+
+  function renderReporteDuenoYMes() {
+    const mes = obtenerMesSeleccionado();
+    const r = calcularCierreEstrictoDelMes(mes);
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.innerText = val;
+    };
+
+    const acumulado = Boolean(document.getElementById("cmIncluirTodoHistorico")?.checked);
+    setTxt("tituloPeriodoCierreMes", acumulado ? `${mes} (Acumulado)` : mes);
+    setTxt("cmResultadoNetoHeader", `${r.utilidadMes >= 0 ? "+" : "-"}${Math.abs(r.utilidadMes).toFixed(2)}`);
+    setTxt("cmTotalIngresos", `${r.totalIngresos.toFixed(2)}`);
+    setTxt("cmTotalEgresos", `${r.totalEgresos.toFixed(2)}`);
+    setTxt("cmTotalPasivos", `${r.deudaMes.toFixed(2)}`);
+    setTxt("cmIngCierresAprobados", `${r.ingCierres.toFixed(2)}`);
+    setTxt("cmIngOtrosGeneral", `${r.ingEfectivo.toFixed(2)}`);
+    setTxt("cmIngBancoLoja", `${r.ingLoja.toFixed(2)}`);
+    setTxt("cmIngBancoPichincha", `${r.ingPich.toFixed(2)}`);
+    setTxt("cmEgBancoLoja", `-${r.egLoja.toFixed(2)}`);
+    setTxt("cmEgBancoPichincha", `-${r.egPich.toFixed(2)}`);
+    setTxt("cmEgGastos", `-${(r.egProveedores + r.egGastos).toFixed(2)}`);
+    setTxt("cmEgNomina", `-${r.egNomina.toFixed(2)}`);
+
+    const tarjeta = asegurarTarjetaReporteDueno();
+    const cont = document.getElementById("contenidoReporteDueñoMensual");
+    if (!tarjeta || !cont) return;
+
+    const estadoResultado = r.utilidadMes >= 0
+      ? `<span class="text-emerald-700 font-extrabold">Ganancia / Flujo positivo de ${r.utilidadMes.toFixed(2)}</span>`
+      : `<span class="text-rose-700 font-extrabold">Salidas mayores que ingresos por -${Math.abs(r.utilidadMes).toFixed(2)}</span>`;
+
+    const filasEmp = r.porEmpleado.map(e => `
+      <tr>
+        <td class="p-2 font-bold text-gray-800">${e.nombre} <span class="text-[10px] text-gray-400 font-normal">(${e.rol})</span></td>
+        <td class="p-2 text-center">${e.turnos}</td>
+        <td class="p-2 text-right font-mono">${e.entregado.toFixed(2)}</td>
+        <td class="p-2 text-right font-mono text-emerald-700">+${e.entradas.toFixed(2)}</td>
+        <td class="p-2 text-right font-mono text-rose-700">-${e.salidas.toFixed(2)}</td>
+        <td class="p-2 text-right font-mono">${e.bancosNeto.toFixed(2)}</td>
+        <td class="p-2 text-right font-mono font-bold">${e.total.toFixed(2)}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" class="p-3 text-center text-gray-400">Sin reportes</td></tr>`;
+
+    cont.innerHTML = `
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+        <div class="font-bold text-sm text-gray-800">Resumen del mes ${mes}: ${estadoResultado}</div>
+        <p class="text-gray-600">En este mes ingresaron <b>${r.totalIngresos.toFixed(2)}</b> (cierres aprobados: ${r.ingCierres.toFixed(2)}, efectivo: ${r.ingEfectivo.toFixed(2)}, bancos: ${(r.ingLoja + r.ingPich).toFixed(2)}) y salieron <b>${r.totalEgresos.toFixed(2)}</b> (proveedores: ${r.egProveedores.toFixed(2)}, gastos: ${r.egGastos.toFixed(2)}, nómina: ${r.egNomina.toFixed(2)}, bancos enviados: ${(r.egLoja + r.egPich).toFixed(2)}).</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
+          <span class="text-[11px] font-bold text-emerald-800 uppercase block">Entró en ${mes}</span>
+          <span class="text-xl font-black font-mono text-emerald-700">${r.totalIngresos.toFixed(2)}</span>
+        </div>
+        <div class="p-3 rounded-xl border border-rose-200 bg-rose-50/50">
+          <span class="text-[11px] font-bold text-rose-800 uppercase block">Salió en ${mes}</span>
+          <span class="text-xl font-black font-mono text-rose-700">${r.totalEgresos.toFixed(2)}</span>
+        </div>
+        <div class="p-3 rounded-xl border border-blue-200 bg-blue-50/50">
+          <span class="text-[11px] font-bold text-blue-800 uppercase block">Resultado Neto ${mes}</span>
+          <span class="text-xl font-black font-mono ${r.utilidadMes >= 0 ? "text-blue-700" : "text-rose-700"}">${r.utilidadMes >= 0 ? "+" : "-"}${Math.abs(r.utilidadMes).toFixed(2)}</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="bg-gray-100 text-gray-600 uppercase border-b">
+            <tr>
+              <th class="p-2">Usuario</th>
+              <th class="p-2 text-center">Turnos</th>
+              <th class="p-2 text-right">Cierres</th>
+              <th class="p-2 text-right">Entradas</th>
+              <th class="p-2 text-right">Salidas</th>
+              <th class="p-2 text-right">Bancos</th>
+              <th class="p-2 text-right">Total Mes</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y text-gray-700">${filasEmp}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const _origRenderCierreMes = window.renderCierreMes;
+  if (typeof _origRenderCierreMes === "function" && !_origRenderCierreMes._duenoWrapped) {
+    const wrapped = function() {
+      const res = _origRenderCierreMes.apply(this, arguments);
+      setTimeout(renderReporteDuenoYMes, 25);
+      return res;
+    };
+    wrapped._duenoWrapped = true;
+    window.renderCierreMes = wrapped;
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target && (e.target.id === "cierreMesPeriodoInput" || e.target.id === "cmIncluirTodoHistorico" || e.target.id === "cmMostrarTodosUsuarios")) {
+      setTimeout(renderReporteDuenoYMes, 25);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(renderReporteDuenoYMes, 80));
+  } else {
+    setTimeout(renderReporteDuenoYMes, 80);
+  }
+})();
+</script>
 </body>
 </html>
 
