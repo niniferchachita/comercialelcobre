@@ -4699,6 +4699,82 @@
   renderCuentasPagoBancarias();
 })();
 </script>
+<script>
+(function fixTurnosActivosSinDuplicadosPOSV2() {
+  function normalizarNombreTurno(n) {
+    return String(n || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
+  function deduplicarTurnos(lista) {
+    if (!Array.isArray(lista)) return [];
+    const vistosId = new Set();
+    const vistosNombre = new Set();
+    const limpios = [];
+
+    lista.forEach(t => {
+      if (!t || typeof t !== 'object') return;
+      const nombreLimpio = String(t.nombre || '').trim();
+      const claveNombre = normalizarNombreTurno(nombreLimpio);
+      const tieneIdValido = t.id !== null && t.id !== undefined && String(t.id).trim() !== '';
+      const claveId = tieneIdValido ? String(t.id).trim() : '';
+
+      if (!nombreLimpio && !claveId) return;
+      if (claveId && vistosId.has(claveId)) return;
+      if (claveNombre && vistosNombre.has(claveNombre)) return;
+
+      if (claveId) vistosId.add(claveId);
+      if (claveNombre) vistosNombre.add(claveNombre);
+      limpios.push({ ...t, nombre: nombreLimpio || 'Cajero' });
+    });
+
+    return limpios;
+  }
+
+  if (typeof window.obtenerTurnosActivos === 'function' && !window.obtenerTurnosActivos._dedupWrapped) {
+    const _origObt = window.obtenerTurnosActivos;
+    window.obtenerTurnosActivos = function() {
+      _origObt.apply(this, arguments);
+      if (typeof appData !== 'undefined' && appData) {
+        appData.turnosActivos = deduplicarTurnos(appData.turnosActivos);
+        return appData.turnosActivos;
+      }
+      return [];
+    };
+    window.obtenerTurnosActivos._dedupWrapped = true;
+  }
+
+  function refrescarEtiquetaCajasActivas() {
+    const el = document.getElementById('cajasChicasActivasCount');
+    if (!el || typeof appData === 'undefined' || !appData) return;
+    const baseLista = typeof window.obtenerTurnosActivos === 'function' ? window.obtenerTurnosActivos() : appData.turnosActivos;
+    const unicos = deduplicarTurnos(baseLista);
+    appData.turnosActivos = unicos;
+    const nombres = unicos.map(t => t.nombre).filter(Boolean);
+    el.innerText = unicos.length ? `${unicos.length} activa(s) (${nombres.join(', ')})` : '0 cajeros activos';
+  }
+
+  if (typeof window.renderCaja === 'function' && !window.renderCaja._dedupWrapped) {
+    const _origRenderCaja = window.renderCaja;
+    window.renderCaja = function() {
+      const res = _origRenderCaja.apply(this, arguments);
+      refrescarEtiquetaCajasActivas();
+      return res;
+    };
+    window.renderCaja._dedupWrapped = true;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(refrescarEtiquetaCajasActivas, 60));
+  } else {
+    setTimeout(refrescarEtiquetaCajasActivas, 60);
+  }
+})();
+</script>
 </body>
 </html>
 
