@@ -843,6 +843,74 @@
           </div>
         </div>
       </div>
+    
+      <div id="bloqueCuentasBancariasCxP" class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-blue-200 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+          <div>
+            <h3 class="font-bold text-sm sm:text-base text-gray-800"><i class="fa-solid fa-university text-blue-600 mr-2"></i>Cuentas Bancarias para Pago</h3>
+            <p class="text-xs text-gray-500">Registra cuentas bancarias para seleccionarlas al realizar pagos o abonos a proveedores.</p>
+          </div>
+          <span class="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full font-bold">Total: <b id="totalCuentasPagoCount">0</b></span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <input type="hidden" id="ctaPagoEditId" value="">
+          <div class="md:col-span-3">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Banco</label>
+            <input type="text" id="ctaPagoBanco" list="listaBancosSugeridosCxP" class="w-full border rounded-lg p-2 text-sm" placeholder="Ej: Banco de Loja">
+            <datalist id="listaBancosSugeridosCxP">
+              <option value="Banco de Loja">
+              <option value="Banco Pichincha">
+              <option value="Banco del Pacífico">
+              <option value="Banco Guayaquil">
+            </datalist>
+          </div>
+          <div class="md:col-span-2">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Tipo</label>
+            <select id="ctaPagoTipo" class="w-full border rounded-lg p-2 text-sm bg-white">
+              <option value="Ahorros">Ahorros</option>
+              <option value="Corriente">Corriente</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">N° de Cuenta</label>
+            <input type="text" id="ctaPagoNumero" class="w-full border rounded-lg p-2 text-sm font-mono" placeholder="Ej: 2901234567">
+          </div>
+          <div class="md:col-span-2">
+            <label class="text-xs text-gray-500 font-semibold block mb-1">Titular</label>
+            <input type="text" id="ctaPagoTitular" class="w-full border rounded-lg p-2 text-sm" placeholder="Nombre / Empresa">
+          </div>
+          <div class="md:col-span-2 flex gap-1.5">
+            <button type="button" onclick="guardarCuentaPagoBancaria()" id="btnGuardarCtaPago" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-lg text-xs">Guardar</button>
+            <button type="button" onclick="cancelarEdicionCuentaPago()" id="btnCancelarCtaPago" class="hidden px-2.5 py-2 border rounded-lg text-xs">X</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-4">
+            <input type="text" id="ctaPagoIdentificacion" class="w-full border rounded-lg p-2 text-xs font-mono" placeholder="Cédula / RUC / Referencia (opcional)">
+          </div>
+          <div class="md:col-span-8">
+            <input type="text" id="ctaPagoNota" class="w-full border rounded-lg p-2 text-xs" placeholder="Nota o convenio de pago (opcional)">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead class="bg-gray-50 text-gray-500 uppercase border-b">
+              <tr>
+                <th class="p-2">Banco</th>
+                <th class="p-2">Tipo</th>
+                <th class="p-2">N° Cuenta</th>
+                <th class="p-2">Titular</th>
+                <th class="p-2">Identificación</th>
+                <th class="p-2 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCuentasPagoBancariasBody" class="divide-y text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section id="view-conciliacion" class="space-y-4 sm:space-y-6 hidden">
@@ -4444,6 +4512,191 @@
       window.verDetalleMensualEmpleado(idArg, nombreFila);
     }
   }, true);
+})();
+</script>
+<script>
+(function cuentasBancariasCxPPOSV2() {
+  if (typeof appData === 'object' && appData) {
+    if (!Array.isArray(appData.cuentasPagoBancarias)) {
+      try {
+        appData.cuentasPagoBancarias = JSON.parse(localStorage.getItem('pos_cf_cuentas_pago_bancos') || '[]');
+      } catch (e) {
+        appData.cuentasPagoBancarias = [];
+      }
+    }
+  }
+
+  function guardarLocalCuentasPago() {
+    try {
+      localStorage.setItem('pos_cf_cuentas_pago_bancos', JSON.stringify(appData.cuentasPagoBancarias || []));
+    } catch (e) {}
+  }
+
+  if (typeof guardarDatosLocales === 'function' && !guardarDatosLocales._ctaPagoWrapped) {
+    const _origLoc = guardarDatosLocales;
+    guardarDatosLocales = function() {
+      _origLoc.apply(this, arguments);
+      guardarLocalCuentasPago();
+    };
+    guardarDatosLocales._ctaPagoWrapped = true;
+  }
+
+  if (typeof construirSnapshotEstado === 'function' && !construirSnapshotEstado._ctaPagoWrapped) {
+    const _origSnap = construirSnapshotEstado;
+    construirSnapshotEstado = function() {
+      const s = _origSnap.apply(this, arguments);
+      s.cuentasPagoBancarias = appData.cuentasPagoBancarias || [];
+      return s;
+    };
+    construirSnapshotEstado._ctaPagoWrapped = true;
+  }
+
+  if (typeof cargarDatosDesdeNube === 'function' && !cargarDatosDesdeNube._ctaPagoWrapped) {
+    const _origLoad = cargarDatosDesdeNube;
+    cargarDatosDesdeNube = async function() {
+      const prev = JSON.parse(JSON.stringify(appData.cuentasPagoBancarias || []));
+      const res = await _origLoad.apply(this, arguments);
+      if (Array.isArray(appData.cuentasPagoBancarias) && appData.cuentasPagoBancarias.length) {
+        guardarLocalCuentasPago();
+      } else if (prev.length) {
+        appData.cuentasPagoBancarias = prev;
+      }
+      renderCuentasPagoBancarias();
+      return res;
+    };
+    cargarDatosDesdeNube._ctaPagoWrapped = true;
+  }
+
+  window.cancelarEdicionCuentaPago = function() {
+    document.getElementById('ctaPagoEditId').value = '';
+    document.getElementById('ctaPagoBanco').value = '';
+    document.getElementById('ctaPagoTipo').value = 'Ahorros';
+    document.getElementById('ctaPagoNumero').value = '';
+    document.getElementById('ctaPagoTitular').value = '';
+    document.getElementById('ctaPagoIdentificacion').value = '';
+    document.getElementById('ctaPagoNota').value = '';
+    const btnG = document.getElementById('btnGuardarCtaPago');
+    const btnC = document.getElementById('btnCancelarCtaPago');
+    if (btnG) btnG.innerText = 'Guardar';
+    if (btnC) btnC.classList.add('hidden');
+  };
+
+  window.guardarCuentaPagoBancaria = async function() {
+    const editId = document.getElementById('ctaPagoEditId')?.value || '';
+    const banco = (document.getElementById('ctaPagoBanco')?.value || '').trim();
+    const tipo = (document.getElementById('ctaPagoTipo')?.value || 'Ahorros').trim();
+    const numero = (document.getElementById('ctaPagoNumero')?.value || '').trim();
+    const titular = (document.getElementById('ctaPagoTitular')?.value || '').trim();
+    const identificacion = (document.getElementById('ctaPagoIdentificacion')?.value || '').trim();
+    const nota = (document.getElementById('ctaPagoNota')?.value || '').trim();
+
+    if (!banco || !numero) {
+      return alert('Ingresa al menos el Banco y el Número de Cuenta.');
+    }
+
+    if (editId) {
+      const obj = (appData.cuentasPagoBancarias || []).find(c => String(c.id) === String(editId));
+      if (obj) {
+        obj.banco = banco;
+        obj.tipo = tipo;
+        obj.numero = numero;
+        obj.titular = titular;
+        obj.identificacion = identificacion;
+        obj.nota = nota;
+      }
+      cancelarEdicionCuentaPago();
+    } else {
+      appData.cuentasPagoBancarias.unshift({
+        id: Date.now(),
+        banco,
+        tipo,
+        numero,
+        titular,
+        identificacion,
+        nota
+      });
+      cancelarEdicionCuentaPago();
+    }
+
+    guardarLocalCuentasPago();
+    if (typeof guardarEnNube === 'function') {
+      await guardarEnNube();
+    }
+    renderCuentasPagoBancarias();
+  };
+
+  window.editarCuentaPagoBancaria = function(id) {
+    const c = (appData.cuentasPagoBancarias || []).find(i => String(i.id) === String(id));
+    if (!c) return;
+    document.getElementById('ctaPagoEditId').value = c.id;
+    document.getElementById('ctaPagoBanco').value = c.banco || '';
+    document.getElementById('ctaPagoTipo').value = c.tipo || 'Ahorros';
+    document.getElementById('ctaPagoNumero').value = c.numero || '';
+    document.getElementById('ctaPagoTitular').value = c.titular || '';
+    document.getElementById('ctaPagoIdentificacion').value = c.identificacion || '';
+    document.getElementById('ctaPagoNota').value = c.nota || '';
+    const btnG = document.getElementById('btnGuardarCtaPago');
+    const btnC = document.getElementById('btnCancelarCtaPago');
+    if (btnG) btnG.innerText = 'Actualizar';
+    if (btnC) btnC.classList.remove('hidden');
+  };
+
+  window.eliminarCuentaPagoBancaria = async function(id) {
+    if (!confirm('¿Eliminar esta cuenta bancaria de pago?')) return;
+    appData.cuentasPagoBancarias = (appData.cuentasPagoBancarias || []).filter(i => String(i.id) !== String(id));
+    guardarLocalCuentasPago();
+    if (typeof guardarEnNube === 'function') {
+      await guardarEnNube();
+    }
+    renderCuentasPagoBancarias();
+  };
+
+  window.usarCuentaPagoEnAbono = function(id) {
+    const c = (appData.cuentasPagoBancarias || []).find(i => String(i.id) === String(id));
+    if (!c) return;
+    const selMedio = document.getElementById('abonoCxPMedio');
+    if (selMedio) {
+      const bLower = String(c.banco || '').toLowerCase();
+      if (bLower.includes('pichincha')) selMedio.value = 'Banco Pichincha';
+      else if (bLower.includes('loja')) selMedio.value = 'Banco de Loja';
+      else {
+        const existeOpt = Array.from(selMedio.options).some(o => o.value === c.banco);
+        if (!existeOpt) {
+          const opt = document.createElement('option');
+          opt.value = c.banco;
+          opt.text = ${c.banco} ();
+          selMedio.appendChild(opt);
+        }
+        selMedio.value = c.banco;
+      }
+    }
+    alert(Cuenta seleccionada:  -  (). Abre "Abonar" en la factura para usarla.);
+  };
+
+  window.renderCuentasPagoBancarias = function() {
+    const tbody = document.getElementById('tablaCuentasPagoBancariasBody');
+    const badge = document.getElementById('totalCuentasPagoCount');
+    const lista = Array.isArray(appData.cuentasPagoBancarias) ? appData.cuentasPagoBancarias : [];
+    if (badge) badge.innerText = String(lista.length);
+    if (!tbody) return;
+
+    tbody.innerHTML = lista.map(c => 
+      <tr>
+        <td class="p-2 font-bold text-gray-800"></td>
+        <td class="p-2"></td>
+        <td class="p-2 font-mono font-semibold text-blue-700"></td>
+        <td class="p-2"></td>
+        <td class="p-2 font-mono text-[11px]"></td>
+        <td class="p-2 text-center space-x-1.5">
+          <button type="button" onclick="usarCuentaPagoEnAbono('')" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Usar</button>
+          <button type="button" onclick="editarCuentaPagoBancaria('')" class="text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button type="button" onclick="eliminarCuentaPagoBancaria('')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    ).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-400">Sin cuentas bancarias registradas.</td></tr>';
+  };
+
+  renderCuentasPagoBancarias();
 })();
 </script>
 </body>
