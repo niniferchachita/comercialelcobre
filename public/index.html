@@ -3421,6 +3421,152 @@
   }, 400);
 })();
 </script>
+<script>
+(function exportarSoloMesSeleccionadoPOSV2() {
+  function obtenerMesExportacion() {
+    const inpMesVisible = Array.from(document.querySelectorAll("input[type='month']")).find(el => el.offsetParent !== null && el.value);
+    if (inpMesVisible && inpMesVisible.value) return inpMesVisible.value;
+    if (window.__mesFiltroPOS) return window.__mesFiltroPOS;
+    const inpMes = document.getElementById("cierreMesPeriodoInput");
+    if (inpMes && inpMes.value) return inpMes.value;
+    return new Date().toISOString().slice(0, 7);
+  }
+
+  function extraerMesRegistro(item) {
+    if (!item) return "";
+    const campos = [
+      item.fechaHora,
+      item.fechaCierre,
+      item.fechaArchivo,
+      item.vence,
+      item.fechaIngreso,
+      item["Fecha y Hora"],
+      item["Fecha de Cierre"],
+      item["Fecha Ingreso"],
+      item["Fecha Vencimiento"],
+      item["Período"]
+    ];
+    for (const val of campos) {
+      const txt = String(val || "");
+      const mIso = txt.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+      if (mIso) return `${mIso[1]}-${mIso[2]}`;
+      const mLat = txt.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+      if (mLat) {
+        const mm = mLat[2].padStart(2, "0");
+        const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+        return `${yyyy}-${mm}`;
+      }
+    }
+    if (typeof item.id === "number" && item.id > 1000000000000) {
+      const d = new Date(item.id);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+    }
+    return "";
+  }
+
+  function filtrarArregloPorMes(lista, mesObj) {
+    if (window.__verTodoMesPOS || !mesObj) return Array.isArray(lista) ? lista : [];
+    return (Array.isArray(lista) ? lista : []).filter(item => extraerMesRegistro(item) === mesObj);
+  }
+
+  function filtrarHojaPorMes(filas, mesObj) {
+    if (window.__verTodoMesPOS || !mesObj || !Array.isArray(filas)) return filas;
+    return filas.filter(f => {
+      const textoFila = Object.values(f || {}).join(" ");
+      if (/total\s*general/i.test(textoFila)) return false;
+      const mIso = textoFila.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+      if (mIso) return `${mIso[1]}-${mIso[2]}` === mesObj;
+      const mLat = textoFila.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+      if (mLat) {
+        const mm = mLat[2].padStart(2, "0");
+        const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+        return `${yyyy}-${mm}` === mesObj;
+      }
+      return false;
+    });
+  }
+
+  const _origDescargarExcel = window.descargarExcel;
+  if (typeof _origDescargarExcel === "function" && !_origDescargarExcel._mesExportWrapped) {
+    const wrappedDescarga = function(nombreArchivo, hojasObj) {
+      const mesObj = obtenerMesExportacion();
+      const hojasFiltradas = {};
+      Object.entries(hojasObj || {}).forEach(([nombreHoja, filas]) => {
+        if (String(nombreHoja).toLowerCase().includes("resumen")) {
+          hojasFiltradas[nombreHoja] = filas;
+        } else {
+          hojasFiltradas[nombreHoja] = filtrarHojaPorMes(filas, mesObj);
+        }
+      });
+
+      const nombreConMes = (!window.__verTodoMesPOS && mesObj && !String(nombreArchivo || "").includes(mesObj))
+        ? String(nombreArchivo || "Reporte.xlsx").replace(/(\.xlsx)$/i, `_${mesObj}$1`)
+        : nombreArchivo;
+
+      return _origDescargarExcel.call(this, nombreConMes, hojasFiltradas);
+    };
+    wrappedDescarga._mesExportWrapped = true;
+    window.descargarExcel = wrappedDescarga;
+  }
+
+  const _origExportarModulo = window.exportarModuloExcel;
+  if (typeof _origExportarModulo === "function" && !_origExportarModulo._mesModWrapped) {
+    const wrappedMod = function(modulo) {
+      const mesObj = obtenerMesExportacion();
+      if (window.__verTodoMesPOS || !mesObj || typeof window.appData !== "object") {
+        return _origExportarModulo.apply(this, arguments);
+      }
+
+      const backup = {
+        movimientosGenerales: window.appData.movimientosGenerales,
+        transferenciasBancos: window.appData.transferenciasBancos,
+        cxp: window.appData.cxp,
+        historialCierres: window.appData.historialCierres,
+        ventasContingencia: window.appData.ventasContingencia,
+        cierresMensuales: window.appData.cierresMensuales
+      };
+
+      try {
+        if (modulo === "movimientos") {
+          window.appData.movimientosGenerales = filtrarArregloPorMes(backup.movimientosGenerales, mesObj);
+        } else if (modulo === "bancos") {
+          window.appData.transferenciasBancos = filtrarArregloPorMes(backup.transferenciasBancos, mesObj);
+        } else if (modulo === "cxp") {
+          window.appData.cxp = filtrarArregloPorMes(backup.cxp, mesObj);
+        } else if (modulo === "cierremes") {
+          window.appData.cierresMensuales = filtrarArregloPorMes(backup.cierresMensuales, mesObj);
+        }
+        return _origExportarModulo.apply(this, arguments);
+      } finally {
+        Object.assign(window.appData, backup);
+      }
+    };
+    wrappedMod._mesModWrapped = true;
+    window.exportarModuloExcel = wrappedMod;
+  }
+
+  const _origExportarCierres = window.exportarCierresExcel;
+  if (typeof _origExportarCierres === "function" && !_origExportarCierres._mesCierresWrapped) {
+    const wrappedCierres = function() {
+      const mesObj = obtenerMesExportacion();
+      if (window.__verTodoMesPOS || !mesObj || typeof window.appData !== "object") {
+        return _origExportarCierres.apply(this, arguments);
+      }
+      const backupCierres = window.appData.historialCierres;
+      try {
+        window.appData.historialCierres = filtrarArregloPorMes(backupCierres, mesObj);
+        return _origExportarCierres.apply(this, arguments);
+      } finally {
+        window.appData.historialCierres = backupCierres;
+      }
+    };
+    wrappedCierres._mesCierresWrapped = true;
+    window.exportarCierresExcel = wrappedCierres;
+  }
+})();
+</script>
 </body>
 </html>
 
