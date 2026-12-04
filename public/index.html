@@ -3334,6 +3334,99 @@
   }
 })();
 </script>
+<script>
+(function fixCalendariosBusquedaPOSV2() {
+  function obtenerMesFila(tr) {
+    if (!tr) return "";
+    const txt = String(tr.textContent || "");
+    const mIso = txt.match(/\b(\d{4})-(\d{2})(?:-\d{2})?\b/);
+    if (mIso) return `${mIso[1]}-${mIso[2]}`;
+    const mLat = txt.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+    if (mLat) {
+      const mm = mLat[2].padStart(2, "0");
+      const yyyy = mLat[3].length === 2 ? "20" + mLat[3] : mLat[3];
+      return `${yyyy}-${mm}`;
+    }
+    return "";
+  }
+
+  function aplicarFiltroCalendarioEnBarra(barra) {
+    if (!barra) return;
+    const inpMes = barra.querySelector("input[type='month']");
+    if (!inpMes) return;
+    const mesSel = inpMes.value || "";
+    const inpBusca = barra.querySelector("input[type='search']");
+    const q = String(inpBusca?.value || "").toLowerCase().trim();
+
+    const seccion = barra.parentElement;
+    if (!seccion) return;
+    const tabla = seccion.querySelector("table");
+    if (!tabla) return;
+    const tbody = tabla.querySelector("tbody");
+    if (!tbody) return;
+    const numCols = tabla.querySelectorAll("thead th").length || 6;
+
+    tbody.querySelectorAll("tr[data-sin-reportes-mes='1']").forEach(r => r.remove());
+
+    const filas = Array.from(tbody.querySelectorAll("tr")).filter(
+      r => !(r.children.length === 1 && r.querySelector("td[colspan]"))
+    );
+
+    let visibles = 0;
+    filas.forEach(tr => {
+      const mesFila = obtenerMesFila(tr);
+      const okMes = !mesSel || !mesFila || mesFila === mesSel;
+      const okBusca = !q || String(tr.textContent || "").toLowerCase().includes(q);
+      const mostrar = okMes && okBusca;
+      tr.style.display = mostrar ? "" : "none";
+      if (mostrar) visibles++;
+    });
+
+    if (visibles === 0) {
+      const trVacio = document.createElement("tr");
+      trVacio.setAttribute("data-sin-reportes-mes", "1");
+      trVacio.innerHTML = `<td colspan="${numCols}" class="p-4 text-center text-gray-400 font-medium">Sin reportes</td>`;
+      tbody.appendChild(trVacio);
+    }
+  }
+
+  function enlazarCalendarios() {
+    document.querySelectorAll("[id^='barra-']").forEach(barra => {
+      const inpMes = barra.querySelector("input[type='month']");
+      if (!inpMes) return;
+      if (!inpMes.dataset.calEnlazado) {
+        inpMes.dataset.calEnlazado = "1";
+        inpMes.addEventListener("change", () => {
+          window.__mesFiltroPOS = inpMes.value;
+          window.__verTodoMesPOS = false;
+          document.querySelectorAll("[id^='barra-']").forEach(b => aplicarFiltroCalendarioEnBarra(b));
+        });
+        inpMes.addEventListener("input", () => {
+          window.__mesFiltroPOS = inpMes.value;
+          window.__verTodoMesPOS = false;
+          document.querySelectorAll("[id^='barra-']").forEach(b => aplicarFiltroCalendarioEnBarra(b));
+        });
+      }
+      aplicarFiltroCalendarioEnBarra(barra);
+    });
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches("[id^='barra-'] input[type='month']")) {
+      window.__mesFiltroPOS = e.target.value;
+      window.__verTodoMesPOS = false;
+      document.querySelectorAll("[id^='barra-']").forEach(b => aplicarFiltroCalendarioEnBarra(b));
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(enlazarCalendarios, 80));
+  } else {
+    setTimeout(enlazarCalendarios, 80);
+  }
+  setInterval(enlazarCalendarios, 1000);
+})();
+</script>
 </body>
 </html>
 
