@@ -5540,6 +5540,87 @@ setInterval(() => {
 });
 })();
 </script>
+<script>
+(function preservarCierresAlSincronizarD1POS() {
+  if (typeof window.appData !== "object" || !window.appData) return;
+
+  function leerCierresLocales() {
+    const lista = [];
+    if (Array.isArray(appData.historialCierres)) lista.push(...appData.historialCierres);
+    ["pos_cf_cierres", "pos_cierres"].forEach(k => {
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) lista.push(...parsed);
+        }
+      } catch (e) {}
+    });
+    return lista;
+  }
+
+  function unirCierresSinPerder(remotos, locales) {
+    const mapa = new Map();
+    const agregar = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((c, i) => {
+        if (!c || typeof c !== "object") return;
+        const clave = c.id != null
+          ? String(c.id)
+          : `${c.fechaHora || ""}|${c.cajeroNombre || ""}|${c.montoContado ?? ""}|${i}`;
+        if (!mapa.has(clave)) {
+          mapa.set(clave, c);
+        } else {
+          // Si alguno de los dos tiene aprobadoCajaGeneral o montoContado mayor, conservar el más completo
+          const prev = mapa.get(clave);
+          mapa.set(clave, {
+            ...prev,
+            ...c,
+            aprobadoCajaGeneral: Boolean(prev.aprobadoCajaGeneral || c.aprobadoCajaGeneral),
+            montoSumadoCajaGeneral: Math.max(Number(prev.montoSumadoCajaGeneral || 0), Number(c.montoSumadoCajaGeneral || 0))
+          });
+        }
+      });
+    };
+    agregar(locales);
+    agregar(remotos);
+    return Array.from(mapa.values()).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+  }
+
+  const _origCargar = typeof window.cargarDatosDesdeNube === "function" ? window.cargarDatosDesdeNube : null;
+  if (_origCargar && !_origCargar._preservaCierresWrapped) {
+    window.cargarDatosDesdeNube = async function(mostrarAviso = false) {
+      const localesAntes = leerCierresLocales();
+      const res = await _origCargar.apply(this, arguments);
+      const remotosDespues = Array.isArray(appData.historialCierres) ? appData.historialCierres : [];
+      const fusionados = unirCierresSinPerder(remotosDespues, localesAntes);
+      appData.historialCierres = fusionados;
+      try {
+        localStorage.setItem("pos_cf_cierres", JSON.stringify(fusionados));
+        localStorage.setItem("pos_cierres", JSON.stringify(fusionados));
+      } catch (e) {}
+
+      if (typeof window.renderizarFilasCajeroSeguras === "function") {
+        window.renderizarFilasCajeroSeguras();
+      } else if (typeof window.pintarTablaMisCierresDirecto === "function") {
+        window.pintarTablaMisCierresDirecto();
+      }
+      return res;
+    };
+    window.cargarDatosDesdeNube._preservaCierresWrapped = true;
+  }
+
+  // También evitar que limpiarListaTurnos o cualquier fusión borre historialCierres al cargar
+  window.addEventListener("load", function() {
+    const fusionInicial = unirCierresSinPerder(appData.historialCierres, leerCierresLocales());
+    if (fusionInicial.length) {
+      appData.historialCierres = fusionInicial;
+      if (typeof window.renderizarFilasCajeroSeguras === "function") window.renderizarFilasCajeroSeguras();
+      if (typeof window.pintarTablaMisCierresDirecto === "function") window.pintarTablaMisCierresDirecto();
+    }
+  });
+})();
+</script>
 </body>
 </html>
 
