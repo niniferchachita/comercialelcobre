@@ -5097,6 +5097,84 @@ setTimeout(limpiarControles, 40);
 }
 })();
 </script>
+<script>
+(function fixCerrarCajaSinColgarsePOS() {
+if (typeof window.appData !== "object" || !window.appData) return;
+
+window.cerrarCajaCajero = async function() {
+try {
+  const inp = document.getElementById("montoCierre");
+  const raw = String(inp?.value ?? "").trim();
+  const contadoNum = parseFloat(raw);
+  let noContoDinero = false;
+  let montoFinalContado = contadoNum;
+
+  if (raw === "" || isNaN(contadoNum)) {
+    if (!confirm("¿Cerrar sin contar dinero?")) return;
+    noContoDinero = true;
+    montoFinalContado = 0;
+  }
+
+  const usuario = appData.currentUser || { id: null, nombre: "Cajero" };
+  const esperado = typeof calcularSaldoNetoTurno === "function" ? Number(calcularSaldoNetoTurno() || 0) : 0;
+  const dif = Number((montoFinalContado - esperado).toFixed(2));
+  const desglose = Array.isArray(appData.ultimoDesgloseConteo)
+    ? JSON.parse(JSON.stringify(appData.ultimoDesgloseConteo))
+    : [];
+
+  const cierre = {
+    id: Date.now(),
+    fechaHora: new Date().toLocaleString([], { dateStyle: "short", timeStyle: "short" }),
+    cajeroId: usuario.id,
+    cajeroNombre: usuario.nombre,
+    baseInicial: Number(appData.baseFijaCajaChica || 50),
+    saldoTeorico: esperado,
+    montoContado: Number(montoFinalContado.toFixed(2)),
+    diferencia: dif,
+    noContoDinero,
+    usoContador: desglose.length > 0,
+    desglose,
+    aprobadoCajaGeneral: false,
+    montoSumadoCajaGeneral: 0,
+    observacionAdmin: noContoDinero ? "ALERTA: Cerró sin contar." : ""
+  };
+
+  if (!Array.isArray(appData.historialCierres)) appData.historialCierres = [];
+  appData.historialCierres.unshift(cierre);
+
+  if (Array.isArray(appData.turnosActivos)) {
+    appData.turnosActivos = appData.turnosActivos.filter(
+      t => !((t.id !== null && String(t.id) === String(usuario.id)) || t.nombre === usuario.nombre)
+    );
+  }
+  if (typeof sincronizarLegacyCajaDesdeTurnos === "function") sincronizarLegacyCajaDesdeTurnos();
+
+  if (Array.isArray(appData.movimientosCajaChica)) {
+    appData.movimientosCajaChica = appData.movimientosCajaChica.filter(
+      m => !(typeof esMovimientoDelUsuario === "function" ? esMovimientoDelUsuario(m, usuario) : false)
+    );
+  }
+  appData.ultimoDesgloseConteo = [];
+
+  if (inp) inp.value = "";
+  document.getElementById("badgeDesgloseCierre")?.classList.add("hidden");
+  if (typeof limpiarContadorDinero === "function") limpiarContadorDinero();
+
+  if (typeof guardarDatosLocales === "function") guardarDatosLocales();
+  if (typeof renderCaja === "function") renderCaja();
+  if (typeof renderMovimientos === "function") renderMovimientos();
+
+  if (typeof guardarEnNube === "function") {
+    guardarEnNube().catch(() => {});
+  }
+
+  alert("Cierre de caja registrado correctamente.");
+} catch (err) {
+  alert("Error al cerrar caja: " + err.message);
+}
+};
+})();
+</script>
 </body>
 </html>
 
