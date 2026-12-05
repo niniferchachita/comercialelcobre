@@ -5261,6 +5261,151 @@ btnCerrar.type = "button";
 btnCerrar.addEventListener("click", registrarCierreInmediato, true);
 });
 </script>
+<script>
+(function mostrarCierresEnTablaCajeroPOS() {
+  function normTxt(v) {
+    return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  window.esCierreDelUsuario = function(cierre, user) {
+    if (!cierre || !user) return false;
+    if (cierre.cajeroId !== undefined && cierre.cajeroId !== null && user.id !== undefined && user.id !== null) {
+      if (String(cierre.cajeroId) === String(user.id)) return true;
+    }
+    const nCierre = normTxt(cierre.cajeroNombre);
+    const nUser = normTxt(user.nombre || user.user);
+    return Boolean(nCierre && nUser && nCierre === nUser);
+  };
+
+  window.pintarTablaMisCierresDirecto = function() {
+    const tbody = document.getElementById("cajeroCierresTableBody");
+    if (!tbody) return;
+    const data = window.appData || {};
+    const user = data.currentUser;
+    const todos = Array.isArray(data.historialCierres) ? data.historialCierres : [];
+    const lista = user
+      ? todos.filter(c => {
+          if (window.esCierreDelUsuario(c, user)) return true;
+          return user.rol === "cajero" && normTxt(c.cajeroNombre) === normTxt(user.nombre);
+        })
+      : todos;
+
+    if (!lista.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">Sin cierres.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = lista.map(c => {
+      const contado = Number(c.montoContado || 0);
+      const dif = Number(c.diferencia || 0);
+      const cuadrado = Math.abs(dif) < 0.01;
+      const aprobado = Boolean(c.aprobadoCajaGeneral);
+      return `
+        <tr>
+          <td class="p-2.5 font-mono text-[11px]">${c.fechaHora || "-"}</td>
+          <td class="p-2.5 text-right font-mono font-bold">$${contado.toFixed(2)}</td>
+          <td class="p-2.5 text-right font-mono">${dif >= 0 ? "+" : ""}$${dif.toFixed(2)}</td>
+          <td class="p-2.5 text-center">${cuadrado ? "Cuadrado" : "Revisar"}</td>
+          <td class="p-2.5 text-center">${aprobado ? "Aprobado" : "Pendiente"}</td>
+          <td class="p-2.5">${c.observacionAdmin || "Sin novedad"}</td>
+        </tr>
+      `;
+    }).join("");
+  };
+
+  window.addEventListener("load", function() {
+    const btnCerrar = document.querySelector('#panelCajeroCaja button[onclick*="cerrarCajaCajero"], #panelCajeroCaja button.bg-rose-600');
+    if (!btnCerrar) return;
+
+    function cerrarYMostrar(ev) {
+      if (ev) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+      try {
+        const inp = document.getElementById("montoCierre");
+        const raw = String(inp?.value ?? "").trim();
+        const num = parseFloat(raw);
+        let noConto = false;
+        let monto = num;
+
+        if (raw === "" || isNaN(num)) {
+          if (!confirm("¿Cerrar sin contar dinero?")) return;
+          noConto = true;
+          monto = 0;
+        }
+
+        const data = window.appData || {};
+        const user = data.currentUser || { id: null, nombre: "Cajero" };
+        const esperado = typeof window.calcularSaldoNetoTurno === "function" ? Number(window.calcularSaldoNetoTurno() || 0) : 0;
+        const dif = Number((monto - esperado).toFixed(2));
+        const desglose = Array.isArray(data.ultimoDesgloseConteo) ? JSON.parse(JSON.stringify(data.ultimoDesgloseConteo)) : [];
+
+        const nuevoCierre = {
+          id: Date.now(),
+          fechaHora: new Date().toLocaleString([], { dateStyle: "short", timeStyle: "short" }),
+          cajeroId: user.id,
+          cajeroNombre: user.nombre,
+          baseInicial: Number(data.baseFijaCajaChica || 50),
+          saldoTeorico: esperado,
+          montoContado: Number(monto.toFixed(2)),
+          diferencia: dif,
+          noContoDinero: noConto,
+          usoContador: desglose.length > 0,
+          desglose,
+          aprobadoCajaGeneral: false,
+          montoSumadoCajaGeneral: 0,
+          observacionAdmin: noConto ? "ALERTA: Cerró sin contar." : ""
+        };
+
+        if (!Array.isArray(data.historialCierres)) data.historialCierres = [];
+        data.historialCierres.unshift(nuevoCierre);
+
+        if (Array.isArray(data.turnosActivos)) {
+          data.turnosActivos = data.turnosActivos.filter(
+            t => !((t.id !== null && String(t.id) === String(user.id)) || normTxt(t.nombre) === normTxt(user.nombre))
+          );
+        }
+        if (typeof window.sincronizarLegacyCajaDesdeTurnos === "function") window.sincronizarLegacyCajaDesdeTurnos();
+
+        if (Array.isArray(data.movimientosCajaChica)) {
+          data.movimientosCajaChica = data.movimientosCajaChica.filter(
+            m => !(typeof window.esMovimientoDelUsuario === "function" ? window.esMovimientoDelUsuario(m, user) : false)
+          );
+        }
+        data.ultimoDesgloseConteo = [];
+
+        if (inp) inp.value = "";
+        document.getElementById("badgeDesgloseCierre")?.classList.add("hidden");
+        if (typeof window.limpiarContadorDinero === "function") window.limpiarContadorDinero();
+        if (typeof window.guardarDatosLocales === "function") window.guardarDatosLocales();
+
+        window.__verTodoMesPOS = true;
+        window.pintarTablaMisCierresDirecto();
+        if (typeof window.renderCaja === "function") {
+          try { window.renderCaja(); } catch (e) {}
+        }
+        window.pintarTablaMisCierresDirecto();
+        setTimeout(() => window.pintarTablaMisCierresDirecto(), 120);
+
+        if (typeof window.guardarEnNube === "function") {
+          window.guardarEnNube().catch(() => {});
+        }
+
+        alert("Cierre registrado: $" + Number(monto).toFixed(2));
+      } catch (e) {
+        alert("Error al registrar cierre: " + e.message);
+      }
+    }
+
+    window.cerrarCajaCajero = cerrarYMostrar;
+    btnCerrar.removeAttribute("onclick");
+    btnCerrar.type = "button";
+    btnCerrar.addEventListener("click", cerrarYMostrar, true);
+    window.pintarTablaMisCierresDirecto();
+  });
+})();
+</script>
 </body>
 </html>
 
