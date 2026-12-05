@@ -72,13 +72,13 @@ export default {
             return env.DB.prepare('INSERT OR REPLACE INTO pos_inventario (id, codigo, nombre, precio) VALUES (?, ?, ?, ?)').bind(item.id, item.codigo || '', item.nombre || '', Number(item.precio) || 0);
           }
           if (entidad === 'cierres') {
-            return env.DB.prepare('INSERT OR REPLACE INTO pos_cierres (id, fechaHora, usuario, efectivo, gastos, total, datos) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(item.id, item.fechaHora || '', item.usuario || '', Number(item.efectivo) || 0, Number(item.gastos) || 0, Number(item.total) || 0, JSON.stringify(item));
+            return env.DB.prepare('INSERT OR REPLACE INTO pos_cierres (id, fechaHora, cajeroId, cajeroNombre, baseInicial, saldoTeorico, montoContado, diferencia, noContoDinero, usoContador, desglose_json, aprobadoCajaGeneral, montoSumadoCajaGeneral, observacionAdmin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(item.id, item.fechaHora || '', item.cajeroId || null, item.cajeroNombre || item.usuario || '', Number(item.baseInicial) || 50, Number(item.saldoTeorico) || 0, Number(item.montoContado ?? item.efectivo ?? item.total) || 0, Number(item.diferencia) || 0, item.noContoDinero ? 1 : 0, item.usoContador ? 1 : 0, JSON.stringify(item.desglose || []), item.aprobadoCajaGeneral ? 1 : 0, Number(item.montoSumadoCajaGeneral) || 0, item.observacionAdmin || '');
           }
           if (entidad === 'contingencia') {
-            return env.DB.prepare('INSERT OR REPLACE INTO pos_contingencia (id, fechaHora, usuario, detalle, datos) VALUES (?, ?, ?, ?, ?)').bind(item.id, item.fechaHora || '', item.usuario || '', item.detalle || '', JSON.stringify(item));
+            return env.DB.prepare('INSERT OR REPLACE INTO pos_contingencia (id, ticket, fechaHora, usuarioId, usuario, items_json, resumen, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(item.id, item.ticket || '', item.fechaHora || '', item.usuarioId || null, item.usuario || '', JSON.stringify(item.items || []), item.resumen || item.detalle || '', Number(item.total) || 0);
           }
           if (entidad === 'usuarios') {
-            return env.DB.prepare('INSERT OR REPLACE INTO pos_usuarios (id, usuario, nombre, rol, activo, datos) VALUES (?, ?, ?, ?, ?, ?)').bind(item.id, item.usuario || '', item.nombre || '', item.rol || 'cajero', item.activo === false ? 0 : 1, JSON.stringify(item));
+            return env.DB.prepare('INSERT OR REPLACE INTO pos_usuarios (id, nombre, usuario, pass, rol, sueldoBase, diasLab, anticipos) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(item.id, item.nombre || '', item.usuario || item.user || '', item.pass || '123456', item.rol || 'cajero', Number(item.sueldoBase) || 0, Number(item.diasLab) || 0, Number(item.anticipos) || 0);
           }
           if (entidad === 'cierres_mes') {
             return env.DB.prepare('INSERT OR REPLACE INTO pos_cierres_mes (id, periodo, fechaCierre, datos) VALUES (?, ?, ?, ?)').bind(item.id, item.periodo || '', item.fechaCierre || '', JSON.stringify(item));
