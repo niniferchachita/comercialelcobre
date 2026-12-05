@@ -4902,6 +4902,136 @@
   setTimeout(pintarActivosSinRepetir, 90);
 })();
 </script>
+<script>
+(function ajusteCierreSinAbrirYModelosExcelPOS() {
+if (typeof window.appData !== "object" || !window.appData) return;
+
+// 1. Cajeros: sin "Abrir caja", entran directo a registrar cierre de caja
+function aplicarModoCajeroDirectoCierre() {
+const esCajero = appData.currentUser && appData.currentUser.rol === "cajero";
+if (!esCajero) return;
+
+const btnAbrir = document.querySelector('#panelCajeroCaja button[onclick*="abrirCajaCajero"]');
+const tarjetaApertura = btnAbrir ? btnAbrir.closest('.bg-white') : null;
+if (tarjetaApertura) tarjetaApertura.style.display = "none";
+
+const badge = document.getElementById("cajaStatusBadge");
+if (badge) {
+  badge.innerText = "Cierre Directo Habilitado";
+  badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700";
+}
+}
+
+window.esTurnoDeEsteCajero = function() {
+return Boolean(appData.currentUser && appData.currentUser.rol === "cajero");
+};
+
+window.abrirCajaCajero = async function() {
+aplicarModoCajeroDirectoCierre();
+if (typeof renderCaja === "function") renderCaja();
+};
+
+const _origCerrar = typeof window.cerrarCajaCajero === "function" ? window.cerrarCajaCajero : null;
+if (_origCerrar && !_origCerrar._sinAbrirWrapped) {
+window.cerrarCajaCajero = async function() {
+  aplicarModoCajeroDirectoCierre();
+  const res = await _origCerrar.apply(this, arguments);
+  aplicarModoCajeroDirectoCierre();
+  return res;
+};
+window.cerrarCajaCajero._sinAbrirWrapped = true;
+}
+
+if (typeof window.renderCaja === "function" && !window.renderCaja._sinAbrirWrapped) {
+const _origRenderCaja = window.renderCaja;
+window.renderCaja = function() {
+  const r = _origRenderCaja.apply(this, arguments);
+  aplicarModoCajeroDirectoCierre();
+  return r;
+};
+window.renderCaja._sinAbrirWrapped = true;
+}
+
+// 2. Modelos de Excel cuando no hay filas para llenar y subir de forma masiva
+const MODELOS_VACIOS = {
+Movimientos: [{
+  "Fecha y Hora": "",
+  "Tipo": "Salida (-)",
+  "Origen": "Caja General",
+  "Proveedor": "",
+  "Concepto": "",
+  "Monto ($)": 0,
+  "Usuario": ""
+}],
+Bancos: [{
+  "Fecha y Hora": "",
+  "Banco": "Banco de Loja",
+  "Movimiento": "Entrada (+)",
+  "Comprobante": "",
+  "Concepto": "",
+  "Monto ($)": 0,
+  "Usuario": ""
+}],
+CxP: [{
+  "Fecha Ingreso": "",
+  "Proveedor": "",
+  "Documento": "",
+  "Vence": "",
+  "Total ($)": 0,
+  "Saldo ($)": 0
+}],
+Inventario: [{
+  "Codigo": "",
+  "Producto": "",
+  "Precio ($)": 0
+}],
+Cierres: [{
+  "Fecha y Hora": "",
+  "Cajero": "",
+  "Entregado ($)": 0,
+  "Diferencia ($)": 0,
+  "Aprobado": "Pendiente",
+  "Observacion": ""
+}],
+Personal: [{
+  "Nombre": "",
+  "Usuario": "",
+  "Rol": "cajero",
+  "Ingreso": "",
+  "Inicio Descanso": "",
+  "Dias Descanso": 5,
+  "Sueldo Base ($)": 0,
+  "Dias Lab": 0,
+  "Proporcional ($)": 0,
+  "Anticipos ($)": 0,
+  "Neto ($)": 0
+}]
+};
+
+if (typeof window.descargarExcel === "function" && !window.descargarExcel._modelosWrapped) {
+const _origDesc = window.descargarExcel;
+window.descargarExcel = function(nombreArchivo, hojasObj) {
+  if (typeof XLSX === "undefined") return alert("Libreria Excel no disponible.");
+  const wb = XLSX.utils.book_new();
+  Object.entries(hojasObj || {}).forEach(([hoja, filas]) => {
+    const nombreHoja = String(hoja).slice(0, 31);
+    const plantilla = MODELOS_VACIOS[nombreHoja] || MODELOS_VACIOS[hoja] || [{ Columna_1: "", Columna_2: "" }];
+    const datos = (Array.isArray(filas) && filas.length > 0) ? filas : plantilla;
+    const ws = XLSX.utils.json_to_sheet(datos);
+    const cols = Object.keys(datos[0] || {});
+    ws["!cols"] = cols.map(k => ({
+      wch: Math.min(Math.max(String(k).length, ...datos.map(r => String(r[k] ?? "").length)) + 4, 48)
+    }));
+    XLSX.utils.book_append_sheet(wb, ws, nombreHoja);
+  });
+  XLSX.writeFile(wb, nombreArchivo || "Respaldo_POS.xlsx");
+};
+window.descargarExcel._modelosWrapped = true;
+}
+
+aplicarModoCajeroDirectoCierre();
+})();
+</script>
 </body>
 </html>
 
