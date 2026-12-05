@@ -5175,6 +5175,92 @@ try {
 };
 })();
 </script>
+<script>
+window.addEventListener("load", function() {
+const btnCerrar = document.querySelector('#panelCajeroCaja button[onclick*="cerrarCajaCajero"]');
+if (!btnCerrar) return;
+
+function registrarCierreInmediato(ev) {
+if (ev) {
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+}
+try {
+  const inp = document.getElementById("montoCierre");
+  const raw = String(inp?.value ?? "").trim();
+  const num = parseFloat(raw);
+  let noConto = false;
+  let monto = num;
+
+  if (raw === "" || isNaN(num)) {
+    if (!confirm("¿Cerrar sin contar dinero?")) return;
+    noConto = true;
+    monto = 0;
+  }
+
+  const data = window.appData || {};
+  const user = data.currentUser || { id: null, nombre: "Cajero" };
+  const esperado = typeof window.calcularSaldoNetoTurno === "function" ? Number(window.calcularSaldoNetoTurno() || 0) : 0;
+  const dif = Number((monto - esperado).toFixed(2));
+  const desglose = Array.isArray(data.ultimoDesgloseConteo) ? JSON.parse(JSON.stringify(data.ultimoDesgloseConteo)) : [];
+
+  const nuevoCierre = {
+    id: Date.now(),
+    fechaHora: new Date().toLocaleString([], { dateStyle: "short", timeStyle: "short" }),
+    cajeroId: user.id,
+    cajeroNombre: user.nombre,
+    baseInicial: Number(data.baseFijaCajaChica || 50),
+    saldoTeorico: esperado,
+    montoContado: Number(monto.toFixed(2)),
+    diferencia: dif,
+    noContoDinero: noConto,
+    usoContador: desglose.length > 0,
+    desglose,
+    aprobadoCajaGeneral: false,
+    montoSumadoCajaGeneral: 0,
+    observacionAdmin: noConto ? "ALERTA: Cerró sin contar." : ""
+  };
+
+  if (!Array.isArray(data.historialCierres)) data.historialCierres = [];
+  data.historialCierres.unshift(nuevoCierre);
+
+  if (Array.isArray(data.turnosActivos)) {
+    data.turnosActivos = data.turnosActivos.filter(
+      t => !((t.id !== null && String(t.id) === String(user.id)) || t.nombre === user.nombre)
+    );
+  }
+  if (typeof window.sincronizarLegacyCajaDesdeTurnos === "function") window.sincronizarLegacyCajaDesdeTurnos();
+
+  if (Array.isArray(data.movimientosCajaChica)) {
+    data.movimientosCajaChica = data.movimientosCajaChica.filter(
+      m => !(typeof window.esMovimientoDelUsuario === "function" ? window.esMovimientoDelUsuario(m, user) : false)
+    );
+  }
+  data.ultimoDesgloseConteo = [];
+
+  if (inp) inp.value = "";
+  document.getElementById("badgeDesgloseCierre")?.classList.add("hidden");
+  if (typeof window.limpiarContadorDinero === "function") window.limpiarContadorDinero();
+  if (typeof window.guardarDatosLocales === "function") window.guardarDatosLocales();
+  if (typeof window.renderCaja === "function") window.renderCaja();
+  if (typeof window.renderMovimientos === "function") window.renderMovimientos();
+
+  if (typeof window.guardarEnNube === "function") {
+    window.guardarEnNube().catch(() => {});
+  }
+
+  alert("Cierre registrado: $" + Number(monto).toFixed(2));
+} catch (e) {
+  alert("Error al registrar cierre: " + e.message);
+}
+}
+
+window.cerrarCajaCajero = registrarCierreInmediato;
+btnCerrar.removeAttribute("onclick");
+btnCerrar.type = "button";
+btnCerrar.addEventListener("click", registrarCierreInmediato, true);
+});
+</script>
 </body>
 </html>
 
