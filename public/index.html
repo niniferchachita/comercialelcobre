@@ -1275,7 +1275,7 @@
   </div>
 
   <script>
-    const CLOUDFLARE_WORKER_URL = 'https://pos-independiente-worker.niniferchachita1999.workers.dev';
+    const CLOUDFLARE_WORKER_URL = 'https://comercialelcobre.niniferchachita1999.workers.dev';
     const TAMANO_LOTE_CLOUDFLARE = 60;
 
     const ROL_PERMISOS = {
@@ -5030,6 +5030,71 @@ window.descargarExcel._modelosWrapped = true;
 }
 
 aplicarModoCajeroDirectoCierre();
+})();
+</script>
+<script>
+(function quitarAbrirCajaYEstadoTurnosAdminPOS() {
+function limpiarControles() {
+const btnAbrir = document.querySelector('#panelCajeroCaja button[onclick*="abrirCajaCajero"]');
+const tarjetaApertura = btnAbrir ? btnAbrir.closest('.bg-white') : null;
+if (tarjetaApertura) tarjetaApertura.remove();
+
+const inpFijo = document.getElementById('montoAperturaFijo');
+if (inpFijo) {
+  const bloqueFijo = inpFijo.closest('.bg-white');
+  if (bloqueFijo) bloqueFijo.remove();
+}
+
+const elActivos = document.getElementById('cajasChicasActivasCount');
+if (elActivos) {
+  const tarjetaTurnos = elActivos.closest('.bg-white');
+  if (tarjetaTurnos) tarjetaTurnos.remove();
+}
+
+const panelAdmin = document.getElementById('panelAdminCajaGeneral');
+if (panelAdmin) {
+  panelAdmin.querySelectorAll('.bg-white, div').forEach(node => {
+    const txt = String(node.textContent || '');
+    if (txt.includes('Estado de Turnos en Mostrador') && txt.includes('Cajas Chicas Activas') && node.children.length <= 4) {
+      node.remove();
+    }
+  });
+}
+
+if (typeof appData === 'object' && appData && appData.currentUser && appData.currentUser.rol === 'cajero') {
+  const badge = document.getElementById('cajaStatusBadge');
+  if (badge) {
+    badge.innerText = 'Cierre de Caja';
+    badge.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700';
+  }
+}
+}
+
+window.esTurnoDeEsteCajero = function() {
+return Boolean(typeof appData === 'object' && appData && appData.currentUser && appData.currentUser.rol === 'cajero');
+};
+
+window.abrirCajaCajero = async function() {
+limpiarControles();
+};
+
+['renderCaja', 'configurarVistasSegunRol', 'renderAll'].forEach(fn => {
+if (typeof window[fn] === 'function' && !window[fn]._quitarTurnosWrapped) {
+  const orig = window[fn];
+  window[fn] = function() {
+    const r = orig.apply(this, arguments);
+    setTimeout(limpiarControles, 15);
+    return r;
+  };
+  window[fn]._quitarTurnosWrapped = true;
+}
+});
+
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', () => setTimeout(limpiarControles, 40));
+} else {
+setTimeout(limpiarControles, 40);
+}
 })();
 </script>
 </body>
